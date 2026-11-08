@@ -1,0 +1,7 @@
+# Explicit optional internet access for the studio's cloud provider only.
+services:
+  studio:
+    environment:
+      HF_TOKEN: ${HF_TOKEN:-}
+      HF_VIDEO_MODEL: ${HF_VIDEO_MODEL:-Wan-AI/Wan2.2-TI2V-5B}
+    networks: [local, access]

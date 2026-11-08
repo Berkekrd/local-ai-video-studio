@@ -1,0 +1,4 @@
+# After model download: docker compose -f compose.yaml -f compose.offline.yaml up -d
+services:
+  ollama:
+    networks: !override [local]

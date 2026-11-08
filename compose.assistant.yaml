@@ -1,0 +1,4 @@
+# Reel download and optional online speech; local video/vision stay on this PC.
+services:
+  studio:
+    networks: [local, access]

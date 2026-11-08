@@ -1,0 +1,91 @@
+import json
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+from fastapi.testclient import TestClient
+from app import main
+
+class ApiTests(unittest.TestCase):
+    def test_retry_keeps_approved_plan_and_log_is_downloadable(self):
+        id = 'd' * 32
+        f = main.p.OUT / id
+        f.mkdir()
+        main.p.save(f/'job.json', {'id':id,'status':'error','spec':{'engine':'local'},'plan':{'title':'Kept'},'review_confirmed':True})
+        with patch.object(main.pool, 'submit') as submit:
+            self.assertEqual(self.client.post(f'/api/jobs/{id}/retry').status_code,202)
+            submit.assert_called_once_with(main.work, f, True)
+            self.assertEqual(self.client.post(f'/api/jobs/{id}/retry').status_code,409)
+        self.assertIn('yeniden', self.client.get(f'/api/jobs/{id}/files/production.log').text)
+
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.old = main.p.OUT
+        main.p.OUT = Path(self.temp.name)
+        self.client = TestClient(main.app)
+
+    def tearDown(self):
+        main.p.OUT = self.old
+        self.temp.cleanup()
+
+    def test_age_guard_and_path_guard(self):
+        r = self.client.post('/api/jobs', json={'series':'suspense','topic':'Gizemli oda','age':'4-6','seconds':30})
+        self.assertEqual(r.status_code, 422)
+        self.assertEqual(self.client.get('/api/jobs/invalid/files/voice.wav').status_code, 404)
+
+    def test_review_required_and_duplicate_render_prevented(self):
+        id = 'a' * 32
+        f = main.p.OUT / id
+        f.mkdir()
+        fact = next(iter(main.p.FACTS))
+        plan = {'title':'Mino', 'hook':'Merhaba', 'character_guide':main.p.CHARACTERS['children'], 'learning_fact':fact, 'final_question':main.p.FACTS[fact], 'scenes':[{'narration':fact+' '+main.p.FACTS[fact], 'image_prompt':'garden'}]}
+        main.p.save(f / 'job.json', {'id':id,'status':'review','spec':{'series':'children'},'plan':plan})
+        self.assertEqual(self.client.post(f'/api/jobs/{id}/approve', json={'plan':plan,'reviewed':False}).status_code, 422)
+        unsafe = {**plan, 'scenes': [{'narration': 'Mino çiçeğin tadını denedi. '+fact, 'image_prompt':'garden'}]}
+        self.assertEqual(self.client.post(f'/api/jobs/{id}/approve', json={'plan':unsafe,'reviewed':True}).status_code, 422)
+        with patch.object(main.pool, 'submit') as submit:
+            self.assertEqual(self.client.post(f'/api/jobs/{id}/approve', json={'plan':plan,'reviewed':True}).status_code, 202)
+            self.assertEqual(self.client.post(f'/api/jobs/{id}/approve', json={'plan':plan,'reviewed':True}).status_code, 409)
+            submit.assert_called_once()
+
+    def test_restart_marks_interrupted_work(self):
+        f = main.p.OUT / ('b' * 32)
+        f.mkdir()
+        main.p.save(f/'job.json', {'status':'rendering'})
+        with TestClient(main.app):
+            self.assertEqual(json.loads((f/'job.json').read_text(encoding='utf-8'))['status'], 'error')
+
+    def test_custom_series_persist_and_jobs_snapshot_settings(self):
+        self.assertEqual(self.client.get('/api/series').json(), [])
+        body = {'name': 'Uzay', 'description': 'Bir keşif yolculuğu', 'style': 'watercolor space'}
+        r = self.client.post('/api/series', json=body)
+        self.assertEqual(r.status_code, 201)
+        series = r.json()
+        with patch.object(main.pool, 'submit'):
+            job = self.client.post('/api/jobs', json={'series':series['id'], 'topic':'Uzayda keşif', 'title':'Benim Başlığım'}).json()
+        self.assertEqual(job['spec']['series_config']['style'], body['style'])
+        self.assertEqual(self.client.put('/api/series/'+series['id'], json={**body, 'style':'ink'}).status_code, 200)
+        self.assertEqual(self.client.get('/api/jobs/'+job['id']).json()['spec']['series_config']['style'], body['style'])
+        self.assertEqual(self.client.get('/api/series').json()[0]['style'], 'ink')
+
+    def test_unknown_series_and_cloud_without_consent_rejected(self):
+        with patch.object(main.pool, 'submit') as submit:
+            for body in ({'series':'../../secret','topic':'test'}, {'topic':'test','engine':'huggingface'}):
+                self.assertEqual(self.client.post('/api/jobs', json=body).status_code, 422)
+            submit.assert_not_called()
+
+    def test_custom_guide_edit_and_preview_access(self):
+        id = 'c' * 32
+        f = main.p.OUT / id
+        f.mkdir()
+        plan = {'title':'Uzay', 'hook':'Başlangıç.', 'final_question':'Son.', 'character_guide':'ink', 'scenes':[{'narration':'Bir yıldız parladı.', 'image_prompt':'star in space'}]}
+        main.p.save(f/'job.json', {'id':id, 'status':'review', 'spec':{'series':'custom'}, 'plan':plan})
+        (f/'scene-00.png').write_bytes(b'preview')
+        self.assertEqual(self.client.get(f'/api/jobs/{id}/previews').json(), ['scene-00.png'])
+        self.assertEqual(self.client.get(f'/api/jobs/{id}/files/scene-00.png').content, b'preview')
+        self.assertEqual(self.client.get(f'/api/jobs/{id}/files/job.json').status_code, 404)
+        with patch.object(main.pool, 'submit'):
+            self.assertEqual(self.client.post(f'/api/jobs/{id}/approve', json={'plan':{**plan,'character_guide':'watercolor'}, 'reviewed':True}).status_code, 202)
+
+if __name__ == '__main__':
+    unittest.main()

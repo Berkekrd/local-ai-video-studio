@@ -1,0 +1,50 @@
+services:
+  studio:
+    build: .
+    environment:
+      OLLAMA_URL: http://ollama:11434
+      COMFY_URL: http://comfyui:8188
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen2.5:7b}
+      VISION_MODEL: ${VISION_MODEL:-qwen2.5vl:3b}
+      SUMMARY_MODEL: ${SUMMARY_MODEL:-qwen2.5:7b}
+      CHECKPOINT: ${CHECKPOINT:-DreamShaper_8_pruned.safetensors}
+      VOICE: ${VOICE:-tr_TR-commercial.onnx}
+    volumes:
+      - ./outputs:/app/outputs
+      - ./models/voices:/models/voices:ro
+    networks: [local]
+    depends_on: [ollama, comfyui]
+    restart: unless-stopped
+  web:
+    image: nginx:1.28-alpine
+    ports:
+      - "127.0.0.1:${STUDIO_PORT:-7860}:8080"
+    volumes:
+      - ./docker/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    networks: [local, access]
+    depends_on: [studio]
+    restart: unless-stopped
+  ollama:
+    image: ollama/ollama:0.13.5
+    environment:
+      OLLAMA_NO_CLOUD: "1"
+      OLLAMA_NUM_PARALLEL: "1"
+    volumes:
+      - ./models/ollama:/root/.ollama
+    networks: [local, download]
+    restart: unless-stopped
+  comfyui:
+    build: ./docker/comfyui
+    command: [python, main.py, --listen, 0.0.0.0, --port, "8188", --lowvram, --preview-method, none, --disable-auto-launch]
+    gpus: all
+    volumes:
+      - ./models/comfyui:/opt/ComfyUI/models
+      - ./data/comfy-output:/opt/ComfyUI/output
+      - ./data/workflows:/opt/ComfyUI/user
+    networks: [local]
+    restart: unless-stopped
+networks:
+  local:
+    internal: true
+  download: {}
+  access: {}
