@@ -1,331 +1,112 @@
 <!doctype html>
-<html lang="tr" data-theme="dark">
+<html lang="en" data-theme="dark">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Local AI Video Studio · Ücretsiz &amp; Açık Kaynak</title>
-  <style>
-    :root {
-      color-scheme: dark;
-      --bg: #070b14;
-      --bg-subtle: #0c1220;
-      --panel: #101828;
-      --panel-2: #0b111e;
-      --line: #1f2b42;
-      --line-strong: #2d3e5e;
-      --text: #eef3fc;
-      --muted: #93a4be;
-      --accent: #34d399;
-      --accent-2: #38bdf8;
-      --accent-ink: #041d15;
-      --warn: #fbbf24;
-      --danger: #fb7185;
-      --radius: 16px;
-      --shadow: 0 18px 42px -20px rgba(0, 0, 0, .65);
-    }
-    html[data-theme="light"] {
-      color-scheme: light;
-      --bg: #f4f7fb;
-      --bg-subtle: #e9eff7;
-      --panel: #ffffff;
-      --panel-2: #f8fafd;
-      --line: #d8e1ee;
-      --line-strong: #b9c7dc;
-      --text: #0f172a;
-      --muted: #52637c;
-      --accent: #059669;
-      --accent-2: #0284c7;
-      --accent-ink: #ffffff;
-      --warn: #d97706;
-      --danger: #e11d48;
-      --shadow: 0 14px 32px -20px rgba(15, 23, 42, .18);
-    }
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      background: var(--bg);
-      color: var(--text);
-      font: 14.5px/1.55 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-    }
-    header {
-      position: sticky;
-      top: 0;
-      z-index: 20;
-      padding: 16px 28px;
-      background: color-mix(in srgb, var(--bg) 86%, transparent);
-      backdrop-filter: blur(12px);
-      border-bottom: 1px solid var(--line);
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 16px;
-      flex-wrap: wrap;
-    }
-    .brand { display: flex; align-items: center; gap: 12px; }
-    .brand-icon {
-      width: 38px; height: 38px; border-radius: 11px; flex: none;
-      background: linear-gradient(135deg, #10b981, #0284c7);
-      display: grid; place-items: center; color: #fff; font-weight: 800; font-size: 16px;
-      box-shadow: 0 8px 20px -8px rgba(16, 185, 129, .6);
-    }
-    h1 { font-size: 19px; margin: 0; letter-spacing: -.02em; }
-    h2 { font-size: 17px; margin: 0 0 8px; letter-spacing: -.015em; }
-    h3 { font-size: 14.5px; margin: 0 0 8px; }
-    p { margin: 6px 0 14px; }
-    .eyebrow {
-      color: var(--accent);
-      font-size: 11px;
-      font-weight: 700;
-      letter-spacing: 1.4px;
-      text-transform: uppercase;
-    }
-    .header-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-    .pills { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-    .pill {
-      display: inline-flex; align-items: center; gap: 6px;
-      padding: 5px 10px; border-radius: 999px; font-size: 12px; font-weight: 600;
-      border: 1px solid var(--line); background: var(--panel); color: var(--muted);
-    }
-    .pill.ok { border-color: color-mix(in srgb, var(--accent) 40%, var(--line)); color: var(--text); }
-    .pill.warn { border-color: color-mix(in srgb, var(--warn) 45%, var(--line)); color: var(--warn); }
-    .dot { width: 7px; height: 7px; border-radius: 999px; background: var(--muted); }
-    .pill.ok .dot { background: var(--accent); box-shadow: 0 0 8px var(--accent); }
-    .pill.warn .dot { background: var(--warn); }
-    main {
-      max-width: 1440px;
-      margin: 22px auto 48px;
-      padding: 0 22px;
-      display: grid;
-      grid-template-columns: 420px 1fr;
-      gap: 22px;
-      align-items: start;
-    }
-    section, .card {
-      background: var(--panel);
-      border: 1px solid var(--line);
-      border-radius: var(--radius);
-      padding: 20px;
-      margin-bottom: 18px;
-      box-shadow: var(--shadow);
-    }
-    label {
-      display: block;
-      margin: 12px 0 6px;
-      font-size: 13px;
-      font-weight: 600;
-      color: var(--text);
-    }
-    input, select, textarea, button {
-      font: inherit;
-      border-radius: 10px;
-      border: 1px solid var(--line);
-      padding: 10px 12px;
-      background: var(--panel-2);
-      color: var(--text);
-      transition: border-color .15s ease, background .15s ease, transform .1s ease;
-    }
-    input:focus, select:focus, textarea:focus {
-      outline: none;
-      border-color: var(--accent-2);
-    }
-    input, select, textarea { width: 100%; }
-    textarea { min-height: 86px; resize: vertical; }
-    button { cursor: pointer; font-weight: 600; }
-    button:hover:not(:disabled) { border-color: var(--accent); }
-    button:disabled { opacity: .45; cursor: not-allowed; }
-    .primary {
-      background: linear-gradient(135deg, var(--accent), var(--accent-2));
-      color: var(--accent-ink);
-      border: none;
-      font-weight: 700;
-      width: 100%;
-      margin-top: 14px;
-      padding: 12px 16px;
-    }
-    .secondary { background: transparent; color: var(--accent); }
-    .ghost { background: transparent; color: var(--muted); padding: 7px 11px; font-size: 13px; }
-    .danger { background: transparent; color: var(--danger); border-color: color-mix(in srgb, var(--danger) 40%, var(--line)); }
-    .row { display: flex; gap: 10px; align-items: center; }
-    .row > * { flex: 1; }
-    .btn-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
-    .btn-row button { flex: 1; min-width: 110px; }
-    small, .muted { color: var(--muted); font-size: 12.5px; }
-    a { color: var(--accent-2); text-decoration: none; }
-    a:hover { text-decoration: underline; }
-    code {
-      background: var(--bg-subtle);
-      border: 1px solid var(--line);
-      border-radius: 6px;
-      padding: 2px 6px;
-      font-size: 12px;
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-    }
-    .notice {
-      padding: 11px 13px;
-      border-radius: 12px;
-      background: var(--bg-subtle);
-      border: 1px solid var(--line);
-      font-size: 12.5px;
-      margin: 10px 0;
-    }
-    .notice.warn { border-color: color-mix(in srgb, var(--warn) 45%, var(--line)); }
-    .dropzone {
-      border: 1.5px dashed var(--line-strong);
-      border-radius: 12px;
-      padding: 14px;
-      text-align: center;
-      background: var(--panel-2);
-      cursor: pointer;
-      margin-top: 10px;
-    }
-    .dropzone.drag { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, var(--panel-2)); }
-    #error { color: var(--danger); white-space: pre-wrap; font-weight: 600; }
-    #previews { display: flex; gap: 10px; overflow: auto; padding-bottom: 4px; }
-    #previews img { width: 130px; border-radius: 12px; border: 1px solid var(--line); }
-    #referenceFrames { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
-    #referenceFrames img { width: 100%; aspect-ratio: 9/16; object-fit: cover; border-radius: 8px; border: 1px solid var(--line); }
-    #status { font-size: 17px; font-weight: 700; margin-bottom: 4px; }
-    .scene {
-      padding: 16px;
-      background: var(--panel-2);
-      border: 1px solid var(--line);
-      border-radius: 14px;
-      margin: 12px 0;
-    }
-    .scene-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px; }
-    .scene textarea { background: var(--panel); min-height: 70px; }
-    video { max-width: 100%; max-height: 600px; border-radius: 14px; background: #000; border: 1px solid var(--line); }
-    #history { max-height: 320px; overflow: auto; display: flex; flex-direction: column; gap: 8px; }
-    .history-item { display: flex; gap: 6px; align-items: stretch; }
-    .history-item .open-btn { flex: 1; text-align: left; }
-    .history-item .del-btn { width: auto; padding: 8px 11px; }
-    details { margin: 14px 0; }
-    summary { cursor: pointer; color: var(--accent-2); font-weight: 600; }
-    input[type=checkbox] { width: auto; margin-right: 6px; }
-    #events {
-      padding-left: 20px; font-size: 12.5px; color: var(--muted);
-      max-height: 300px; overflow: auto; overflow-wrap: anywhere; white-space: pre-wrap;
-    }
-    #activity {
-      height: 3px; border-radius: 99px;
-      background: linear-gradient(90deg, var(--accent), var(--accent-2));
-      animation: pulse 1.3s infinite; margin-bottom: 14px;
-    }
-    @keyframes pulse { 50% { opacity: .22; } }
-    .thinking {
-      display: flex; align-items: center; gap: 10px; padding: 12px;
-      border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--line));
-      border-radius: 12px; background: color-mix(in srgb, var(--accent) 10%, var(--panel-2));
-      margin: 10px 0; color: var(--accent);
-    }
-    .thinking-dots { display: flex; gap: 4px; }
-    .thinking-dots i {
-      width: 6px; height: 6px; border-radius: 50%; background: var(--accent);
-      animation: thinkingPulse 1.2s ease-in-out infinite;
-    }
-    .thinking-dots i:nth-child(2) { animation-delay: .2s; }
-    .thinking-dots i:nth-child(3) { animation-delay: .4s; }
-    @keyframes thinkingPulse { 0%, 80%, 100% { opacity: .3; transform: translateY(0); } 40% { opacity: 1; transform: translateY(-4px); } }
-    .downloads { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
-    .downloads a {
-      padding: 6px 11px; border-radius: 9px; border: 1px solid var(--line);
-      background: var(--panel-2); font-size: 12.5px; font-weight: 600;
-    }
-    [hidden] { display: none !important; }
-    @media (max-width: 960px) {
-      main { grid-template-columns: 1fr; }
-    }
-  </style>
+  <title>Local AI Video Studio · Free &amp; Open Source</title>
+  <link rel="stylesheet" href="/static/styles.css">
 </head>
 <body>
   <header>
     <div class="brand">
-      <div class="brand-icon" aria-hidden="true">AI</div>
+      <div class="brand-icon" aria-hidden="true">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="4" width="14" height="16" rx="2.5"></rect>
+          <polygon points="17 9 22 6 22 18 17 15" fill="currentColor" stroke="none"></polygon>
+          <polygon points="8.5 9.5 13 12 8.5 14.5" fill="currentColor" stroke="none"></polygon>
+        </svg>
+      </div>
       <div>
-        <span class="eyebrow">100% ÜCRETSİZ · AÇIK KAYNAK · YEREL</span>
+        <span class="eyebrow" data-i18n="brandEyebrow">100% FREE · OPEN SOURCE · LOCAL</span>
         <h1>Local AI Video Studio</h1>
       </div>
     </div>
     <div class="header-right">
       <div id="servicePills" class="pills" role="status">
-        <span class="pill"><span class="dot"></span>Servisler denetleniyor…</span>
+        <span class="pill"><span class="dot"></span><span data-i18n="checkingServices">Checking services…</span></span>
       </div>
-      <button type="button" id="themeToggle" class="ghost" title="Tema değiştir">Açık Tema</button>
+      <div class="header-controls">
+        <div class="lang-switch" role="group" aria-label="Language">
+          <button type="button" data-lang-btn="en" class="active">EN</button>
+          <button type="button" data-lang-btn="tr">TR</button>
+        </div>
+        <button type="button" id="themeToggle" class="ghost" data-i18n-title="themeToggleTitle" title="Switch color theme">Light Theme</button>
+      </div>
     </div>
   </header>
 
   <main>
     <aside>
       <section id="setupGuide" hidden>
-        <span class="eyebrow">AÇIK KAYNAK KURULUM KONTROLÜ</span>
-        <h2 style="margin-top:6px">Eksik yerel modeller</h2>
+        <span class="eyebrow" data-i18n="setupEyebrow">OPEN-SOURCE SETUP CHECK</span>
+        <h2 style="margin-top:6px" data-i18n="setupHeading">Missing local models</h2>
         <p id="setupText" class="muted"></p>
         <div class="notice warn">
-          Tek komutla eksik ücretsiz açık kaynak modelleri indir:<br>
+          <span data-i18n="setupCmdHint">Install all missing free open-source models with one command:</span><br>
           <code id="setupCmd">python scripts/download_models.py --all</code>
         </div>
       </section>
 
       <section>
-        <span class="eyebrow">İSTEĞE BAĞLI REFERANS ANALİZİ</span>
-        <h2 style="margin-top:6px">Video veya Reel'den tarz çıkar</h2>
-        <p class="muted">İnternetsiz çalışmak için yerel MP4 yükleyebilir veya herkese açık Instagram Reel bağlantısı girebilirsin.</p>
+        <span class="eyebrow" data-i18n="refEyebrow">OPTIONAL REFERENCE ANALYSIS</span>
+        <h2 style="margin-top:6px" data-i18n="refHeading">Extract style from a video or Reel</h2>
+        <p class="muted" data-i18n="refDesc">Upload a local MP4 for fully offline analysis, or paste a public Instagram Reel URL.</p>
         <div id="dropzone" class="dropzone" tabindex="0" role="button">
-          <strong>Yerel MP4 video yükle</strong> (çevrimdışı · maks. 60 MB)<br>
-          <small>Sürükle bırak veya tıklayıp seç</small>
+          <strong data-i18n="dropTitle">Upload local MP4 video</strong><span data-i18n="dropMeta"> (offline · max 60 MB)</span><br>
+          <small data-i18n="dropSub">Drag &amp; drop or click to choose</small>
           <input id="refFile" type="file" accept="video/mp4,video/*" hidden>
         </div>
-        <label for="reelUrl">veya Instagram Reel bağlantısı</label>
+        <label for="reelUrl" data-i18n="reelUrlLabel">or Instagram Reel URL</label>
         <div class="row">
           <input id="reelUrl" type="url" placeholder="https://www.instagram.com/reel/…">
         </div>
         <div class="btn-row">
-          <button type="button" id="analyzeRef" class="secondary">Reel'i incele</button>
+          <button type="button" id="analyzeRef" class="secondary" data-i18n="analyzeReel">Analyze Reel</button>
         </div>
         <p id="refStatus" role="status" class="muted"></p>
         <div id="referenceFrames"></div>
         <p id="refBrief" style="white-space:pre-wrap"></p>
         <small id="refLimit"></small>
         <div class="btn-row">
-          <button type="button" id="useRef" class="secondary" hidden>Bu referansı kullan</button>
-          <button type="button" id="clearRef" class="ghost" hidden>Referansı kaldır</button>
+          <button type="button" id="useRef" class="secondary" hidden data-i18n="useRef">Use this reference</button>
+          <button type="button" id="clearRef" class="ghost" hidden data-i18n="clearRef">Remove reference</button>
         </div>
-        <p id="referenceSelected" class="muted">Seçili referans yok.</p>
+        <p id="referenceSelected" class="muted" data-i18n="noRefSelected">No reference selected.</p>
       </section>
 
       <section>
-        <span class="eyebrow">YENİ VİDEO</span>
-        <h2 style="margin-top:6px">Ne üretmek istiyorsun?</h2>
+        <span class="eyebrow" data-i18n="newVideoEyebrow">NEW VIDEO</span>
+        <h2 style="margin-top:6px" data-i18n="newVideoHeading">What would you like to produce?</h2>
         <form id="form">
-          <label for="engine">Üretim motoru</label>
+          <label for="engine" data-i18n="engineLabel">Production engine</label>
           <select id="engine">
-            <option value="local">Yerel · Görsel + Sinematik Kamera (Hızlı · Ücretsiz)</option>
-            <option value="local_video">Yerel · LTX-Video AI Hareketli Video (Açık Kaynak · Ücretsiz)</option>
+            <option value="local" data-i18n="engineLocal">Local · Artwork + Cinematic Camera (Fast · Free)</option>
+            <option value="local_video" data-i18n="engineLocalVideo">Local · LTX-Video AI Motion (Open Source · Free)</option>
           </select>
           <p id="engineNote" class="muted"></p>
 
           <div id="cloud" hidden class="notice warn">
-            <label style="margin-top:0"><input id="consent" type="checkbox"> İstemimi Hugging Face / fal.ai hizmetine göndermeyi kabul ediyorum.</label>
-            <small>İsteğe bağlı bulut motoru: sunucuda <code>ENABLE_CLOUD_ENGINE=1</code> ve <code>HF_TOKEN</code> gerektirir.</small>
+            <label style="margin-top:0"><input id="consent" type="checkbox"> <span data-i18n="cloudConsentLabel">I agree to send my prompt to Hugging Face / fal.ai.</span></label>
+            <small data-i18n="cloudConsentHint">Optional cloud engine: requires ENABLE_CLOUD_ENGINE=1 and HF_TOKEN on the server.</small>
           </div>
 
           <div id="localFields">
-            <label for="series">Seri</label>
+            <label for="series" data-i18n="seriesLabel">Series</label>
             <select id="series">
-              <option value="custom">Bağımsız video · Seri yok</option>
+              <option value="custom" data-i18n="seriesCustom">Standalone video · No series</option>
             </select>
             <div class="btn-row">
-              <button type="button" id="newSeries" class="secondary">+ Seri ekle</button>
-              <button type="button" id="editSeries" class="secondary" hidden>Düzenle</button>
-              <button type="button" id="deleteSeries" class="danger" hidden>Sil</button>
+              <button type="button" id="newSeries" class="secondary" data-i18n="newSeriesBtn">+ New series</button>
+              <button type="button" id="editSeries" class="secondary" hidden data-i18n="editSeriesBtn">Edit</button>
+              <button type="button" id="deleteSeries" class="danger" hidden data-i18n="deleteSeriesBtn">Delete</button>
             </div>
 
-            <label for="title">Başlık <small>· isteğe bağlı</small></label>
-            <input id="title" maxlength="160" placeholder="Boş bırakırsan fikrine göre hazırlanır">
+            <label for="title"><span data-i18n="titleLabel">Title</span><small data-i18n="titleOptional"> · optional</small></label>
+            <input id="title" maxlength="160" data-i18n-placeholder="titlePlaceholder" placeholder="Leave empty to generate from your idea">
 
             <div class="row">
               <div>
-                <label for="age">İzleyici</label>
+                <label for="age" data-i18n="ageLabel">Audience</label>
                 <select id="age">
                   <option>13+</option>
                   <option>18+</option>
@@ -334,776 +115,148 @@
                 </select>
               </div>
               <div>
-                <label for="seconds">Hedef süre</label>
+                <label for="seconds" data-i18n="secondsLabel">Target duration</label>
                 <select id="seconds">
-                  <option value="15">15 sn</option>
-                  <option value="30" selected>30 sn</option>
-                  <option value="60">60 sn</option>
-                  <option value="90">90 sn</option>
+                  <option value="15">15s</option>
+                  <option value="30" selected>30s</option>
+                  <option value="60">60s</option>
+                  <option value="90">90s</option>
                 </select>
               </div>
               <div>
-                <label for="seed">Seed</label>
+                <label for="seed" data-i18n="seedLabel">Seed</label>
                 <input id="seed" type="number" min="1" max="2147483647" value="42">
               </div>
             </div>
           </div>
 
-          <label for="topic">Video fikrin</label>
-          <textarea id="topic" required minlength="3" maxlength="500" placeholder="Sahneyi, karakteri, ortamı ve ne olmasını istediğini anlat…"></textarea>
-          <button type="button" id="suggest" class="secondary" style="width:100%;margin-top:8px">Yerel AI ile 3 senaryo öner</button>
+          <label for="topic" data-i18n="topicLabel">Video idea</label>
+          <textarea id="topic" required minlength="3" maxlength="500" data-i18n-placeholder="topicPlaceholder" placeholder="Describe the scene, characters, setting, and story…"></textarea>
+          <button type="button" id="suggest" class="secondary" style="width:100%;margin-top:8px" data-i18n="suggestBtn">Suggest 3 scripts with local AI</button>
 
           <div id="suggestThinking" class="thinking" hidden>
             <span class="thinking-dots" aria-hidden="true"><i></i><i></i><i></i></span>
             <div>
-              <span id="thinkingLabel" role="status">AI düşünüyor…</span>
+              <span id="thinkingLabel" role="status" data-i18n="thinkingDefault">AI is thinking…</span>
               <small id="thinkingElapsed" aria-live="off"></small>
             </div>
           </div>
           <p id="suggestStatus" role="status" class="muted"></p>
           <div id="suggestions"></div>
 
-          <label for="style">Görsel tarz / karakter tanımı</label>
+          <label for="style" data-i18n="styleLabel">Visual style / character guide</label>
           <textarea id="style" required maxlength="1000">cinematic illustration, detailed lighting</textarea>
 
           <div id="voicePanel">
-            <label for="voiceId">Anlatıcı sesi (varsayılan: yerel ücretsiz Piper)</label>
+            <label for="voiceId" data-i18n="voiceLabel">Narrator voice (default: free local Piper)</label>
             <select id="voiceId">
-              <option value="piper">Ilkiz · Yerel / Ücretsiz / Çevrimdışı</option>
-              <option value="tr-TR-EmelNeural">Emel · Kadın (çevrimiçi Edge TTS)</option>
-              <option value="tr-TR-AhmetNeural">Ahmet · Erkek (çevrimiçi Edge TTS)</option>
-              <option value="en-US-AndrewMultilingualNeural">Andrew · Çok dilli (çevrimiçi)</option>
-              <option value="en-US-BrianMultilingualNeural">Brian · Çok dilli (çevrimiçi)</option>
-              <option value="en-US-AvaMultilingualNeural">Ava · Çok dilli (çevrimiçi)</option>
-              <option value="en-US-EmmaMultilingualNeural">Emma · Çok dilli (çevrimiçi)</option>
+              <option value="piper">Ilkiz · Local / Free</option>
             </select>
-            <label for="voiceRate">Konuşma hızı</label>
+            <label for="voiceRate" data-i18n="voiceRateLabel">Speech speed</label>
             <select id="voiceRate">
-              <option value="-15">Yavaş · −15%</option>
-              <option value="0" selected>Normal</option>
-              <option value="15">Hızlı · +15%</option>
+              <option value="-15" data-i18n="rateSlow">Slow · −15%</option>
+              <option value="0" selected data-i18n="rateNormal">Normal</option>
+              <option value="15" data-i18n="rateFast">Fast · +15%</option>
             </select>
             <label id="voiceConsentLabel" hidden>
-              <input type="checkbox" id="voiceConsent"> Çevrimiçi ses kullanırken metnin Microsoft Edge TTS hizmetine gönderilmesini onaylıyorum.
+              <input type="checkbox" id="voiceConsent"> <span data-i18n="voiceConsentText">I agree to send narration text to Microsoft Edge TTS when using online voices.</span>
             </label>
-            <label for="previewText">Ses deneme metni</label>
-            <input id="previewText" maxlength="350" value="Merhaba! Bu videoda kendi hikâyeni tamamen yerel ve ücretsiz araçlarla hazırlıyoruz.">
-            <button type="button" id="previewVoice" class="secondary" style="width:100%;margin-top:8px">Seçtiğim sesi dinle</button>
+            <label for="previewText" data-i18n="previewTextLabel">Voice preview text</label>
+            <input id="previewText" maxlength="350" value="Hello! We are producing your vertical video locally with 100% free open-source tools.">
+            <button type="button" id="previewVoice" class="secondary" style="width:100%;margin-top:8px" data-i18n="previewVoiceBtn">Preview selected voice</button>
             <p id="voiceStatus" role="status" class="muted"></p>
             <audio id="voiceAudio" controls hidden style="width:100%"></audio>
           </div>
 
-          <button id="start" class="primary">Sahneleri hazırla →</button>
+          <button id="start" class="primary" data-i18n="startLocalBtn">Prepare scenes →</button>
         </form>
       </section>
 
       <section id="seriesEditor" hidden>
-        <h2 id="seriesHeading">Yeni seri</h2>
+        <h2 id="seriesHeading" data-i18n="seriesHeadingNew">New series</h2>
         <form id="seriesForm">
-          <label for="seriesName">Seri adı</label>
+          <label for="seriesName" data-i18n="seriesNameLabel">Series name</label>
           <input id="seriesName" required maxlength="80">
-          <label for="seriesDescription">Serinin konusu ve anlatım dili</label>
+          <label for="seriesDescription" data-i18n="seriesDescLabel">Series premise &amp; narrative tone</label>
           <textarea id="seriesDescription" maxlength="1500"></textarea>
-          <label for="seriesStyle">Görsel tarz ve sabit karakterler</label>
+          <label for="seriesStyle" data-i18n="seriesStyleLabel">Visual style &amp; recurring characters</label>
           <textarea id="seriesStyle" required maxlength="1000"></textarea>
-          <button class="primary">Seriyi kaydet</button>
-          <button type="button" id="closeSeries" class="ghost" style="width:100%;margin-top:8px">Vazgeç</button>
+          <button class="primary" data-i18n="saveSeriesBtn">Save series</button>
+          <button type="button" id="closeSeries" class="ghost" style="width:100%;margin-top:8px" data-i18n="cancelBtn">Cancel</button>
         </form>
       </section>
 
       <section>
         <div class="row" style="margin-bottom:10px">
-          <h2 style="margin:0">Videolarım</h2>
-          <button id="refresh" class="ghost" style="flex:0">Yenile</button>
+          <h2 style="margin:0" data-i18n="historyHeading">My Videos</h2>
+          <button id="refresh" class="ghost" style="flex:0" data-i18n="refreshBtn">Refresh</button>
         </div>
-        <div id="history">Yükleniyor…</div>
+        <div id="history" data-i18n="loading">Loading…</div>
       </section>
     </aside>
 
-    <div>
+    <div class="workspace-col">
       <section>
-        <span class="eyebrow">ÜRETİM ALANI</span>
-        <h2 style="margin-top:6px">Fikirden son MP4'e</h2>
+        <span class="eyebrow" data-i18n="workspaceEyebrow">PRODUCTION WORKSPACE</span>
+        <h2 style="margin-top:6px" data-i18n="workspaceHeading">From idea to vertical MP4</h2>
         <div id="activity" hidden></div>
-        <p id="status" role="status">İlk videonu soldaki alandan başlat.</p>
+        <p id="status" role="status" data-i18n="initialStatus">Start your first video from the panel on the left.</p>
         <p id="elapsed" class="muted"></p>
         <p id="error" role="alert"></p>
-        <button id="retry" class="secondary" hidden>Bu üretimi yeniden dene</button>
+        <button id="retry" class="secondary" hidden data-i18n="retryBtn">Retry this production</button>
         <div id="previews"></div>
         <div id="result"></div>
         <details id="log" open hidden>
-          <summary>Canlı üretim günlüğü · ComfyUI / FFmpeg</summary>
-          <p class="muted">Üretim süresi sınırsız. Son 200 olay burada listelenir.</p>
-          <a id="downloadLog" download>Tüm günlüğü indir (production.log)</a>
+          <summary data-i18n="logSummary">Live production log · ComfyUI / FFmpeg</summary>
+          <p class="muted" data-i18n="logNote">No hard render timeout. Showing the latest 200 events.</p>
+          <a id="downloadLog" download data-i18n="downloadLog">Download full log (production.log)</a>
           <ol id="events"></ol>
         </details>
       </section>
 
       <section id="review" hidden>
-        <span class="eyebrow">SAHNE ONAYI</span>
-        <h2 style="margin-top:6px">Sahnelerini ve hareket istemlerini düzenle</h2>
-        <p class="muted">Anlatım Türkçe; görsel ve LTX-Video hareket istemleri İngilizce olduğunda açık kaynak modeller en iyi sonucu verir.</p>
-        <label for="planTitle">Video başlığı</label>
+        <span class="eyebrow" data-i18n="reviewEyebrow">SCENE APPROVAL</span>
+        <h2 style="margin-top:6px" data-i18n="reviewHeading">Edit scenes and motion prompts</h2>
+        <p class="muted" data-i18n="reviewDesc">Keep English visual and LTX-Video motion prompts for best accuracy with open-source diffusion models.</p>
+        <label for="planTitle" data-i18n="planTitleLabel">Video title</label>
         <input id="planTitle" maxlength="160">
-        <label for="guide">Ortak görsel tarz ve karakter rehberi</label>
+        <label for="guide" data-i18n="guideLabel">Shared visual style &amp; character guide</label>
         <textarea id="guide" maxlength="2000"></textarea>
-        <label for="reviewEngine">Video üretim motoru</label>
+        <label for="reviewEngine" data-i18n="reviewEngineLabel">Video rendering engine</label>
         <select id="reviewEngine">
-          <option value="local">Yerel · Görsel + Sinematik Kamera (Hızlı)</option>
-          <option value="local_video">Yerel · LTX-Video AI Hareket (Gerçek Hareket · Açık Kaynak)</option>
+          <option value="local" data-i18n="reviewEngineLocal">Local · Artwork + Cinematic Camera (Fast)</option>
+          <option value="local_video" data-i18n="reviewEngineLocalVideo">Local · LTX-Video AI Motion (Real Motion · Open Source)</option>
         </select>
         <div id="scenes"></div>
-        <button id="addScene" class="secondary">+ Sahne ekle</button>
+        <button id="addScene" class="secondary" data-i18n="addSceneBtn">+ Add scene</button>
         <label style="margin-top:16px">
-          <input type="checkbox" id="checked"> Sahneleri inceledim, yerel üretime hazır.
+          <input type="checkbox" id="checked"> <span data-i18n="checkedLabel">I have reviewed all scenes and am ready for local rendering.</span>
         </label>
-        <button id="approve" class="primary">Videoyu yerel olarak üret →</button>
+        <button id="approve" class="primary" data-i18n="approveBtn">Render video locally →</button>
       </section>
 
       <section id="empty">
-        <h2>Tamamen ücretsiz, açık kaynak ve senin kontrolünde.</h2>
-        <p class="muted">API anahtarı, ücretli kredi veya abonelik yok. Senaryo (Ollama), görsel ve hareketli video (ComfyUI + DreamShaper / LTX-Video), Türkçe ses (Piper) ve kurgu (FFmpeg) doğrudan kendi bilgisayarında çalışır.</p>
-        <div class="row" style="margin-top:14px">
-          <div class="notice"><strong>01 · Fikir &amp; Referans</strong><br><small>Kendi fikrini yaz ya da çevrimdışı MP4 yükleyip görsel tarz çıkar.</small></div>
-          <div class="notice"><strong>02 · Sahne &amp; Hareket</strong><br><small>Her sahnenin anlatımını, görselini ve LTX hareket istemini düzenle.</small></div>
-          <div class="notice"><strong>03 · Dikey MP4</strong><br><small>1080×1920 altyazılı, sesli dikey MP4 çıktısını indir.</small></div>
+        <h2 data-i18n="emptyHeading">100% free, open source, and fully under your control.</h2>
+        <p class="muted" data-i18n="emptyDesc">No API keys, paid credits, or subscriptions. Scriptwriting (Ollama), visuals &amp; AI motion (ComfyUI + DreamShaper / LTX-Video), voice synthesis (Piper), and editing (FFmpeg) run directly on your machine.</p>
+        <div class="workflow-grid">
+          <div class="notice">
+            <strong data-i18n="step1Title">01 · Idea &amp; Reference</strong>
+            <small data-i18n="step1Desc">Write your own idea or upload an offline MP4 to extract a visual profile.</small>
+          </div>
+          <div class="notice">
+            <strong data-i18n="step2Title">02 · Scenes &amp; Motion</strong>
+            <small data-i18n="step2Desc">Review and edit each scene narration, visual prompt, and LTX motion prompt.</small>
+          </div>
+          <div class="notice">
+            <strong data-i18n="step3Title">03 · Vertical MP4</strong>
+            <small data-i18n="step3Desc">Export a 1080×1920 H.264/AAC MP4 with burned subtitles and audio.</small>
+          </div>
         </div>
       </section>
     </div>
   </main>
 
-  <script>
-    const $ = id => document.getElementById(id);
-    let selectedReference = '', analyzedReference = '', pendingSuggestedPlan = null;
-    let assistantTasks = {}, assistantBusy = false;
-    let active = localStorage.getItem('studio.active'), shown = null, rendered = null, plan = null;
-    let series = [], editing = null, health = null, busy = false;
-
-    // Theme toggle
-    function applyTheme(t) {
-      document.documentElement.dataset.theme = t;
-      localStorage.setItem('studio.theme', t);
-      $('themeToggle').textContent = t === 'dark' ? 'Açık Tema' : 'Koyu Tema';
-    }
-    applyTheme(localStorage.getItem('studio.theme') || 'dark');
-    $('themeToggle').onclick = () => applyTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
-
-    async function api(url, body, method = 'POST') {
-      const opts = body !== undefined ? { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : { method: method === 'POST' ? 'GET' : method };
-      const r = await fetch(url, opts);
-      let d;
-      try { d = await r.json(); } catch { throw Error('Sunucu yanıt vermedi. Bağlantıyı kontrol et.'); }
-      if (!r.ok) throw Error(typeof d.detail === 'string' ? d.detail : JSON.stringify(d.detail));
-      return d;
-    }
-
-    function fail(e) { $('error').textContent = e.message || String(e); }
-
-    function selectJob(id) {
-      active = id;
-      localStorage.setItem('studio.active', id);
-      shown = null; rendered = null;
-      $('result').replaceChildren();
-      $('previews').replaceChildren();
-      $('error').textContent = '';
-      poll();
-      $('status').scrollIntoView({ behavior: 'smooth', block: 'center' });
-    }
-
-    function mode() {
-      const val = $('engine').value;
-      const cloud = val === 'huggingface';
-      $('cloud').hidden = !cloud;
-      $('voicePanel').hidden = cloud;
-      $('localFields').hidden = cloud;
-      $('start').textContent = cloud ? 'Bulut AI video oluştur →' : 'Sahneleri hazırla →';
-      if (val === 'local_video') {
-        $('engineNote').textContent = '100% ücretsiz açık kaynak LTX-Video 2B (FP8) + ComfyUI ile gerçek hareketli sahneler, Piper Türkçe ses ve altyazı üretir.';
-      } else if (cloud) {
-        $('engineNote').textContent = 'İsteğe bağlı bulut video · İnternet ve sunucuda HF_TOKEN gerektirir.';
-      } else {
-        $('engineNote').textContent = '100% ücretsiz yerel ComfyUI görselleri + sinematik FFmpeg kamera hareketi (zoom/pan) + Piper Türkçe ses. 6 GB VRAM ve CPU ile uyumlu.';
-      }
-    }
-    $('engine').onchange = mode;
-    mode();
-
-    async function loadVoices() {
-      try {
-        const data = await api('/api/voices');
-        const current = $('voiceId').value || 'piper';
-        $('voiceId').replaceChildren();
-        const locals = data.local || [];
-        if (locals.length) {
-          for (const v of locals) {
-            const label = (v.default ? 'Ilkiz (Varsayılan)' : v.file.replace(/\.onnx$/, '')) + (v.ready ? ' · Yerel / Ücretsiz' : ' · Eksik lisans/config');
-            $('voiceId').add(new Option(label, v.id));
-          }
-        } else {
-          $('voiceId').add(new Option('Ilkiz · Yerel / Ücretsiz (henüz indirilmedi)', 'piper'));
-        }
-        const labels = {
-          'tr-TR-EmelNeural': 'Emel · Kadın (çevrimiçi Edge TTS)',
-          'tr-TR-AhmetNeural': 'Ahmet · Erkek (çevrimiçi Edge TTS)',
-          'en-US-AndrewMultilingualNeural': 'Andrew · Çok dilli (çevrimiçi)',
-          'en-US-BrianMultilingualNeural': 'Brian · Çok dilli (çevrimiçi)',
-          'en-US-AvaMultilingualNeural': 'Ava · Çok dilli (çevrimiçi)',
-          'en-US-EmmaMultilingualNeural': 'Emma · Çok dilli (çevrimiçi)',
-        };
-        for (const id of data.online || []) {
-          $('voiceId').add(new Option(labels[id] || id, id));
-        }
-        if ([...$('voiceId').options].some(o => o.value === current)) $('voiceId').value = current;
-        voiceOptions();
-      } catch {}
-    }
-
-    async function loadSeries(id) {
-      series = await api('/api/series');
-      $('series').replaceChildren(new Option('Bağımsız video · Seri yok', 'custom'));
-      for (const s of series) $('series').add(new Option(s.name, s.id));
-      if (id) $('series').value = id;
-      $('series').onchange();
-    }
-    $('series').onchange = () => {
-      const s = series.find(s => s.id === $('series').value);
-      $('editSeries').hidden = !s;
-      $('deleteSeries').hidden = !s;
-      if (s) $('style').value = s.style;
-    };
-    function seriesEditor(s) {
-      editing = s?.id || null;
-      $('seriesEditor').hidden = false;
-      $('seriesName').value = s?.name || '';
-      $('seriesDescription').value = s?.description || '';
-      $('seriesStyle').value = s?.style || $('style').value;
-      $('seriesHeading').textContent = s ? 'Seriyi düzenle' : 'Yeni seri';
-      $('seriesName').focus();
-    }
-    $('newSeries').onclick = () => seriesEditor(null);
-    $('editSeries').onclick = () => seriesEditor(series.find(s => s.id === $('series').value));
-    $('deleteSeries').onclick = async () => {
-      const s = series.find(item => item.id === $('series').value);
-      if (!s || !confirm(`"${s.name}" serisini silmek istediğine emin misin? Mevcut videolar korunur.`)) return;
-      try {
-        await api('/api/series/' + s.id, undefined, 'DELETE');
-        await loadSeries('custom');
-      } catch (e) { fail(e); }
-    };
-    $('closeSeries').onclick = () => { $('seriesEditor').hidden = true; };
-    $('seriesForm').onsubmit = async e => {
-      e.preventDefault();
-      try {
-        const s = await api('/api/series' + (editing ? '/' + editing : ''), {
-          name: $('seriesName').value.trim(),
-          description: $('seriesDescription').value,
-          style: $('seriesStyle').value.trim(),
-        }, editing ? 'PUT' : 'POST');
-        await loadSeries(s.id);
-        $('seriesEditor').hidden = true;
-      } catch (e) { fail(e); }
-    };
-
-    $('form').onsubmit = async e => {
-      e.preventDefault();
-      $('error').textContent = '';
-      $('start').disabled = true;
-      try {
-        const engine = $('engine').value;
-        const cloud = engine === 'huggingface';
-        if (cloud && !$('consent').checked) throw Error('Bulut gönderimi için onay kutusunu işaretle.');
-        if (cloud && !health?.cloud_ready) throw Error('Sunucuda HF_TOKEN tanımlı değil.');
-        if (!cloud && health?.ollama?.error) throw Error('Ollama erişilemiyor. Docker servislerini başlat.');
-        if (engine === 'local_video' && health && !health.ltx_ready) {
-          throw Error('LTX-Video modelleri henüz indirilmemiş. Terminalde `python scripts/download_models.py --video` çalıştır.');
-        }
-        const j = await api('/api/jobs', {
-          series: $('series').value,
-          topic: $('topic').value,
-          age: $('age').value,
-          seconds: Number($('seconds').value),
-          title: $('title').value,
-          style: $('style').value,
-          engine,
-          cloud_consent: $('consent').checked,
-          reference_id: selectedReference,
-          voice_id: cloud ? 'piper' : $('voiceId').value,
-          voice_rate: Number($('voiceRate').value),
-          voice_consent: $('voiceConsent').checked,
-          seed: Number($('seed').value) || 42,
-          suggested_plan: pendingSuggestedPlan,
-        });
-        pendingSuggestedPlan = null;
-        selectJob(j.id);
-        await history();
-      } catch (e) { fail(e); } finally { $('start').disabled = false; }
-    };
-
-    function drawScenes() {
-      const root = $('scenes');
-      root.replaceChildren();
-      plan.scenes.forEach((s, i) => {
-        const card = document.createElement('div');
-        card.className = 'scene';
-        const head = document.createElement('div');
-        head.className = 'scene-head';
-        const heading = document.createElement('h3');
-        heading.textContent = 'Sahne ' + (i + 1);
-        const del = document.createElement('button');
-        del.type = 'button';
-        del.className = 'danger';
-        del.style.padding = '5px 10px';
-        del.textContent = 'Kaldır';
-        del.disabled = plan.scenes.length === 1;
-        del.onclick = () => { plan.scenes.splice(i, 1); drawScenes(); };
-        head.append(heading, del);
-        card.append(head);
-
-        for (const [key, label] of [
-          ['narration', 'Anlatım (Türkçe)'],
-          ['image_prompt', 'Görsel istemi (İngilizce)'],
-          ['motion_prompt', 'Hareket istemi · LTX-Video (İngilizce)'],
-        ]) {
-          const l = document.createElement('label');
-          const t = document.createElement('textarea');
-          t.id = 'scene-' + i + '-' + key;
-          l.htmlFor = t.id;
-          l.textContent = label;
-          t.value = s[key] || '';
-          t.maxLength = 1800;
-          t.oninput = () => { s[key] = t.value; };
-          card.append(l, t);
-        }
-        root.append(card);
-      });
-      $('addScene').disabled = plan.scenes.length >= 8;
-    }
-
-    $('addScene').onclick = () => {
-      plan.scenes.push({ narration: '', image_prompt: '', motion_prompt: 'Subtle natural movement, steady camera.' });
-      drawScenes();
-    };
-
-    $('approve').onclick = async () => {
-      $('approve').disabled = true;
-      $('error').textContent = '';
-      try {
-        plan.title = $('planTitle').value;
-        plan.character_guide = $('guide').value;
-        const chosenEngine = $('reviewEngine').value;
-        if (chosenEngine === 'local_video' && health && !health.ltx_ready) {
-          throw Error('LTX-Video modelleri kurulu değil. Önce `python scripts/download_models.py --video` çalıştır veya hızlı görsel motorunu seç.');
-        }
-        await api('/api/jobs/' + active + '/approve', {
-          plan,
-          reviewed: $('checked').checked,
-          voice_id: $('voiceId').value,
-          voice_rate: Number($('voiceRate').value),
-          voice_consent: $('voiceConsent').checked,
-          engine: chosenEngine,
-        });
-        await poll();
-        await history();
-      } catch (e) { fail(e); } finally { $('approve').disabled = false; }
-    };
-
-    const labels = {
-      queued: 'Sırada',
-      drafting: 'Senaryo hazırlanıyor',
-      review: 'Sahneler incelemeye hazır',
-      rendering: 'Video üretiliyor',
-      done: 'Video hazır',
-      error: 'Üretim durdu',
-    };
-
-    async function poll() {
-      if (!active || busy) return;
-      busy = true;
-      const id = active;
-      try {
-        const j = await api('/api/jobs/' + id);
-        if (id !== active) return;
-        $('empty').hidden = true;
-        $('status').textContent = (labels[j.status] || j.status) + ' · ' + j.message;
-        const running = ['queued', 'drafting', 'rendering'].includes(j.status);
-        $('activity').hidden = !running;
-        $('elapsed').textContent = running && j.created_at
-          ? 'Geçen süre: ' + Math.floor((Date.now() / 1000 - j.created_at) / 60) + ' dk ' + Math.floor((Date.now() / 1000 - j.created_at) % 60) + ' sn · Sayfadan ayrılsan da üretim sürer.'
-          : '';
-        $('retry').hidden = j.status !== 'error' || j.spec.engine === 'huggingface';
-        $('review').hidden = j.status !== 'review';
-        $('log').hidden = !(j.events?.length);
-        $('downloadLog').href = '/api/jobs/' + id + '/files/production.log';
-        $('events').replaceChildren();
-        for (const event of j.events || []) {
-          const li = document.createElement('li');
-          li.textContent = new Date(event.time * 1000).toLocaleTimeString('tr-TR') + ' · ' + event.message;
-          $('events').append(li);
-        }
-        if (j.status === 'review' && shown !== id) {
-          plan = structuredClone(j.plan);
-          $('voiceId').value = j.spec.voice_id || 'piper';
-          $('voiceRate').value = String(j.spec.voice_rate || 0);
-          $('voiceConsent').checked = !!j.spec.voice_consent;
-          $('reviewEngine').value = j.spec.engine === 'local_video' ? 'local_video' : 'local';
-          voiceOptions();
-          $('planTitle').value = plan.title;
-          $('guide').value = plan.character_guide;
-          $('checked').checked = false;
-          drawScenes();
-          shown = id;
-        }
-        const pics = await api('/api/jobs/' + id + '/previews');
-        if (id !== active) return;
-        for (const name of pics) {
-          if ([...$('previews').children].some(el => el.dataset.name === name)) continue;
-          const img = document.createElement('img');
-          img.dataset.name = name;
-          img.alt = 'Üretilen sahne ' + (Number(name.slice(6, 8)) + 1);
-          img.src = '/api/jobs/' + id + '/files/' + name;
-          $('previews').append(img);
-        }
-        if (j.status === 'done' && rendered !== id) {
-          rendered = id;
-          $('result').replaceChildren();
-          const v = document.createElement('video');
-          v.controls = true;
-          v.src = '/api/jobs/' + id + '/files/final.mp4';
-          const dl = document.createElement('div');
-          dl.className = 'downloads';
-          const files = j.spec.engine === 'huggingface'
-            ? ['final.mp4', 'settings.json']
-            : ['final.mp4', 'script.md', 'captions.srt', 'scenes.json', 'prompts.md', 'voice.wav'];
-          for (const name of files) {
-            const a = document.createElement('a');
-            a.href = '/api/jobs/' + id + '/files/' + name;
-            a.textContent = name + ' ↓';
-            a.download = name;
-            dl.append(a);
-          }
-          $('result').append(v, dl);
-          history();
-        }
-      } catch (e) { fail(e); } finally { busy = false; }
-    }
-
-    async function history() {
-      try {
-        const list = await api('/api/jobs');
-        $('history').replaceChildren();
-        if (!list.length) {
-          $('history').innerHTML = '<small class="muted">Henüz video oluşturmadın.</small>';
-          return;
-        }
-        for (const j of list) {
-          const row = document.createElement('div');
-          row.className = 'history-item';
-          const b = document.createElement('button');
-          b.type = 'button';
-          b.className = 'open-btn';
-          b.textContent = (j.plan?.title || j.spec.title || j.spec.topic) + ' · ' + (labels[j.status] || j.status);
-          b.onclick = () => selectJob(j.id);
-          row.append(b);
-          if (!['queued', 'drafting', 'rendering'].includes(j.status)) {
-            const del = document.createElement('button');
-            del.type = 'button';
-            del.className = 'danger del-btn';
-            del.title = 'İşi sil';
-            del.textContent = '×';
-            del.onclick = async () => {
-              if (!confirm('Bu iş klasörü ve dosyaları silinsin mi?')) return;
-              try {
-                await api('/api/jobs/' + j.id, undefined, 'DELETE');
-                if (active === j.id) {
-                  active = null;
-                  localStorage.removeItem('studio.active');
-                  $('empty').hidden = false;
-                  $('result').replaceChildren();
-                  $('previews').replaceChildren();
-                  $('review').hidden = true;
-                  $('log').hidden = true;
-                  $('status').textContent = 'İlk videonu soldaki alandan başlat.';
-                }
-                await history();
-              } catch (e) { fail(e); }
-            };
-            row.append(del);
-          }
-          $('history').append(row);
-        }
-      } catch (e) { fail(e); }
-    }
-
-    function addPill(text, ok) {
-      const span = document.createElement('span');
-      span.className = 'pill ' + (ok ? 'ok' : 'warn');
-      span.innerHTML = '<span class="dot"></span>';
-      span.append(document.createTextNode(text));
-      $('servicePills').append(span);
-    }
-
-    async function readiness() {
-      try {
-        health = await api('/api/health');
-        $('servicePills').replaceChildren();
-        addPill(health.ollama?.error ? 'Ollama kapalı' : (health.llm_ready ? 'LLM hazır' : 'LLM eksik'), !health.ollama?.error && health.llm_ready);
-        addPill(health.comfyui?.error ? 'ComfyUI kapalı' : (health.checkpoint_ready ? 'Görsel hazır' : 'Görsel eksik'), !health.comfyui?.error && health.checkpoint_ready);
-        addPill(health.ltx_ready ? 'LTX-Video hazır' : 'LTX-Video isteğe bağlı', health.ltx_ready);
-        addPill(health.voice_ready ? 'Piper ses hazır' : 'Piper ses eksik', health.voice_ready);
-        addPill(health.vision_ready ? 'Vision hazır' : 'Vision isteğe bağlı', health.vision_ready);
-        addPill(health.whisper_ready ? 'Whisper hazır' : 'Whisper isteğe bağlı', health.whisper_ready);
-
-        // Show cloud engine only if explicitly enabled on server
-        const hasCloudOpt = [...$('engine').options].some(o => o.value === 'huggingface');
-        if (health.cloud_enabled && !hasCloudOpt) {
-          $('engine').add(new Option('Bulut · Hugging Face / fal.ai (Token gerekli)', 'huggingface'));
-        } else if (!health.cloud_enabled && hasCloudOpt) {
-          if ($('engine').value === 'huggingface') { $('engine').value = 'local'; mode(); }
-          [...$('engine').options].find(o => o.value === 'huggingface')?.remove();
-        }
-
-        const missing = [];
-        if (!health.ollama?.error && !health.llm_ready) missing.push(`LLM (${health.model})`);
-        if (!health.comfyui?.error && !health.checkpoint_ready) missing.push(`Görsel (${health.checkpoint})`);
-        if (!health.voice_ready) missing.push('Türkçe Piper sesi');
-        if (!health.comfyui?.error && !health.ltx_ready) missing.push('LTX-Video (gerçek hareketli AI video için)');
-        if (!health.ollama?.error && !health.vision_ready) missing.push(`Vision (${health.vision_model})`);
-        if (!health.whisper_ready) missing.push('Whisper (çevrimdışı konuşma çözümü)');
-        $('setupGuide').hidden = missing.length === 0;
-        if (missing.length) {
-          $('setupText').textContent = 'Henüz kurulmamış bileşenler: ' + missing.join(', ') + '.';
-        }
-      } catch {
-        $('servicePills').replaceChildren();
-        addPill('Sunucuya erişilemiyor', false);
-      }
-    }
-
-    $('retry').onclick = async () => {
-      $('retry').disabled = true;
-      try {
-        await api('/api/jobs/' + active + '/retry', {});
-        $('previews').replaceChildren();
-        await poll();
-        await history();
-      } catch (e) { fail(e); } finally { $('retry').disabled = false; }
-    };
-    $('refresh').onclick = history;
-
-    function voiceOptions() {
-      const val = $('voiceId').value || 'piper';
-      $('voiceConsentLabel').hidden = val === 'piper' || val.startsWith('piper:');
-      $('voiceAudio').hidden = true;
-      $('voiceStatus').textContent = '';
-    }
-    $('voiceId').onchange = voiceOptions;
-    $('voiceRate').onchange = () => { $('voiceAudio').hidden = true; };
-
-    function beginAssist(kind, task) {
-      if (kind === 'reference') $('analyzeRef').disabled = true;
-      assistantTasks[kind] = task.id;
-      localStorage.setItem('studio.assistantTasks', JSON.stringify(assistantTasks));
-      pollAssist();
-    }
-
-    async function uploadLocalReference(file) {
-      if (!file) return;
-      if (file.size > 60 * 1024 * 1024) {
-        $('refStatus').textContent = 'Dosya 60 MB sınırını aşıyor.';
-        return;
-      }
-      $('analyzeRef').disabled = true;
-      $('refStatus').textContent = 'Yerel video yükleniyor (çevrimdışı)…';
-      try {
-        const r = await fetch('/api/references/upload', { method: 'POST', body: file });
-        const task = await r.json();
-        if (!r.ok) throw Error(typeof task.detail === 'string' ? task.detail : 'Yükleme hatası');
-        beginAssist('reference', task);
-      } catch (e) {
-        $('refStatus').textContent = e.message;
-        $('analyzeRef').disabled = false;
-      }
-    }
-    $('dropzone').onclick = () => $('refFile').click();
-    $('dropzone').onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('refFile').click(); } };
-    $('refFile').onchange = e => { uploadLocalReference(e.target.files?.[0]); e.target.value = ''; };
-    $('dropzone').ondragover = e => { e.preventDefault(); $('dropzone').classList.add('drag'); };
-    $('dropzone').ondragleave = () => $('dropzone').classList.remove('drag');
-    $('dropzone').ondrop = e => {
-      e.preventDefault();
-      $('dropzone').classList.remove('drag');
-      uploadLocalReference(e.dataTransfer?.files?.[0]);
-    };
-
-    $('analyzeRef').onclick = async () => {
-      $('analyzeRef').disabled = true;
-      $('refStatus').textContent = 'İnceleme sıraya alınıyor…';
-      try {
-        const task = await api('/api/references', { url: $('reelUrl').value });
-        beginAssist('reference', task);
-      } catch (e) {
-        $('refStatus').textContent = e.message;
-        $('analyzeRef').disabled = false;
-      }
-    };
-
-    $('useRef').onclick = () => {
-      selectedReference = analyzedReference;
-      $('referenceSelected').textContent = 'Referans seçili · Yeni öneriler ve işler bu görsel profili kullanacak.';
-      $('clearRef').hidden = false;
-    };
-    $('clearRef').onclick = () => {
-      selectedReference = '';
-      $('referenceSelected').textContent = 'Seçili referans yok.';
-      $('clearRef').hidden = true;
-    };
-
-    let suggestionStarted = Number(localStorage.getItem('studio.suggestionStarted')) || 0;
-    function setThinking(on, label = 'AI düşünüyor…') {
-      $('suggestThinking').hidden = !on;
-      $('suggest').disabled = on;
-      $('suggest').setAttribute('aria-busy', String(on));
-      $('suggest').textContent = on ? 'Öneriler hazırlanıyor…' : 'Yerel AI ile 3 senaryo öner';
-      $('thinkingLabel').textContent = label;
-      if (on) {
-        if (!suggestionStarted) {
-          suggestionStarted = Date.now();
-          localStorage.setItem('studio.suggestionStarted', String(suggestionStarted));
-        }
-        thinkingClock();
-      } else {
-        suggestionStarted = 0;
-        localStorage.removeItem('studio.suggestionStarted');
-      }
-    }
-    function thinkingClock() {
-      if (!suggestionStarted) return;
-      const seconds = Math.max(0, Math.floor((Date.now() - suggestionStarted) / 1000));
-      $('thinkingElapsed').textContent = Math.floor(seconds / 60) + ' dk ' + String(seconds % 60).padStart(2, '0') + ' sn geçti';
-    }
-    setInterval(thinkingClock, 1000);
-
-    $('suggest').onclick = async () => {
-      suggestionStarted = 0;
-      setThinking(true, 'İstek gönderiliyor…');
-      $('suggestions').replaceChildren();
-      $('suggestStatus').textContent = '';
-      try {
-        const task = await api('/api/suggestions', {
-          topic: $('topic').value,
-          age: $('age').value,
-          seconds: Number($('seconds').value),
-          reference_id: selectedReference,
-        });
-        beginAssist('suggestions', task);
-      } catch (e) {
-        $('suggestStatus').textContent = e.message;
-        setThinking(false);
-      }
-    };
-
-    $('previewVoice').onclick = async () => {
-      $('previewVoice').disabled = true;
-      $('voiceAudio').hidden = true;
-      $('voiceStatus').textContent = 'Ses önizlemesi hazırlanıyor…';
-      try {
-        const task = await api('/api/voice-preview', {
-          text: $('previewText').value,
-          voice_id: $('voiceId').value,
-          voice_rate: Number($('voiceRate').value),
-          voice_consent: $('voiceConsent').checked,
-        });
-        beginAssist('voice', task);
-      } catch (e) {
-        $('voiceStatus').textContent = e.message;
-        $('previewVoice').disabled = false;
-      }
-    };
-
-    async function pollAssist() {
-      if (assistantBusy) return;
-      assistantBusy = true;
-      try {
-        for (const [kind, id] of Object.entries(assistantTasks)) {
-          const statusEl = $(kind === 'reference' ? 'refStatus' : kind === 'voice' ? 'voiceStatus' : 'suggestStatus');
-          try {
-            const task = await api('/api/assistant/' + id);
-            statusEl.textContent = task.message;
-            if (kind === 'suggestions') {
-              const pending = !['done', 'error'].includes(task.status);
-              setThinking(pending, task.status === 'queued' ? 'Sırada…' : 'Yerel AI 3 senaryo hazırlıyor…');
-              if (pending) statusEl.textContent = '';
-            }
-            if (!['done', 'error'].includes(task.status)) continue;
-            delete assistantTasks[kind];
-            localStorage.setItem('studio.assistantTasks', JSON.stringify(assistantTasks));
-            if (kind === 'reference') $('analyzeRef').disabled = false;
-            else if (kind === 'voice') $('previewVoice').disabled = false;
-            else $('suggest').disabled = false;
-            if (task.status === 'error') continue;
-
-            if (kind === 'reference') {
-              analyzedReference = id;
-              $('refBrief').textContent = task.result.brief;
-              $('refLimit').textContent = task.result.limitation;
-              $('referenceFrames').replaceChildren();
-              const frames = task.result.frames || [{ file: 'frame-0.jpg' }, { file: 'frame-1.jpg' }, { file: 'frame-2.jpg' }, { file: 'frame-3.jpg' }];
-              frames.forEach((fr, idx) => {
-                const img = document.createElement('img');
-                img.src = '/api/assistant/' + id + '/' + fr.file;
-                img.alt = 'Referans karesi ' + (idx + 1);
-                $('referenceFrames').append(img);
-              });
-              $('useRef').hidden = false;
-            } else if (kind === 'voice') {
-              $('voiceAudio').src = task.result.audio_url;
-              $('voiceAudio').hidden = false;
-              statusEl.textContent = 'Ses hazır. Oynat düğmesiyle dinleyebilirsin.';
-            } else {
-              $('suggestions').replaceChildren();
-              for (const suggestion of task.result.suggestions) {
-                const card = document.createElement('div');
-                card.className = 'scene';
-                const title = document.createElement('h3');
-                const body = document.createElement('p');
-                const use = document.createElement('button');
-                title.textContent = suggestion.title;
-                body.textContent = suggestion.topic;
-                use.type = 'button';
-                use.className = 'secondary';
-                use.textContent = 'Bu senaryoyu seç';
-                use.onclick = () => {
-                  $('title').value = suggestion.title;
-                  $('topic').value = suggestion.topic;
-                  $('style').value = suggestion.style;
-                  pendingSuggestedPlan = { title: suggestion.title, scenes: suggestion.scenes };
-                  statusEl.textContent = 'Öneri ve 3 sahnesi forma aktarıldı. "Sahneleri hazırla" ile hemen düzenleyebilirsin.';
-                };
-                card.append(title, body, use);
-                $('suggestions').append(card);
-              }
-            }
-          } catch (e) {
-            statusEl.textContent = e.message;
-            if (kind === 'suggestions') setThinking(true, 'Bağlantı kontrol ediliyor…');
-          }
-        }
-      } finally { assistantBusy = false; }
-    }
-
-    try { assistantTasks = JSON.parse(localStorage.getItem('studio.assistantTasks') || '{}'); } catch { assistantTasks = {}; }
-    if (assistantTasks.suggestions) setThinking(true, 'Önerilerin durumu kontrol ediliyor…');
-    else setThinking(false);
-
-    loadSeries().catch(fail);
-    loadVoices();
-    history();
-    readiness();
-    poll();
-    pollAssist();
-    setInterval(poll, 2500);
-    setInterval(pollAssist, 3000);
-    setInterval(readiness, 15000);
-  </script>
+  <script src="/static/i18n.js"></script>
+  <script src="/static/app.js"></script>
 </body>
 </html>

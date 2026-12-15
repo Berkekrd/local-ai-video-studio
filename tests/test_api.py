@@ -124,5 +124,16 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(v.status_code, 200)
         self.assertIn('local', v.json())
 
+    def test_modular_frontend_and_static_assets_served(self):
+        root = self.client.get('/')
+        self.assertEqual(root.status_code, 200)
+        self.assertIn('/static/styles.css', root.text)
+        self.assertIn('/static/i18n.js', root.text)
+        self.assertIn('/static/app.js', root.text)
+        for asset in ('/static/styles.css', '/static/i18n.js', '/static/app.js'):
+            res = self.client.get(asset)
+            self.assertEqual(res.status_code, 200, asset)
+            self.assertTrue(len(res.text) > 100, asset)
+
 if __name__ == '__main__':
     unittest.main()

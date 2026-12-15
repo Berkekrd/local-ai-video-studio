@@ -9,6 +9,7 @@ import time
 import re
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, field_validator
 from typing import Literal
 from . import pipeline as p
@@ -34,6 +35,9 @@ async def lifespan(app):
     yield
 
 app = FastAPI(lifespan=lifespan)
+STATIC_DIR = Path(__file__).with_name('static')
+if STATIC_DIR.is_dir():
+    app.mount('/static', StaticFiles(directory=STATIC_DIR), name='static')
 
 def _check_voice(value: str) -> str:
     return p.validate_voice_id(value)

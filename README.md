@@ -1,5 +1,6 @@
 # Local AI Video Studio
 
+[![CI](https://github.com/Berkekrd/local-ai-video-studio/actions/workflows/ci.yml/badge.svg)](https://github.com/Berkekrd/local-ai-video-studio/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Python 3.11](https://img.shields.io/badge/Python-3.11-3776AB?logo=python&logoColor=white)](Dockerfile)
 [![Docker Compose](https://img.shields.io/badge/Docker%20Compose-v2.24%2B-2496ED?logo=docker&logoColor=white)](compose.yaml)
@@ -7,6 +8,19 @@
 
 **A self-hosted, 100% free, open-source vertical (9:16) short-form AI video studio.**  
 Generate scripts, review scenes, synthesize voiceovers, render AI visuals or AI motion clips, burn subtitles, and export `1080×1920` H.264/AAC MP4 videos completely offline—with zero mandatory API keys, zero cloud credits, and full cross-platform support (NVIDIA GPU or CPU).
+
+---
+
+## Interface Preview
+
+![Local AI Video Studio — Dark Mode](docs/assets/studio-ui-dark.png)
+
+<details>
+<summary>View Light Mode screenshot</summary>
+
+![Local AI Video Studio — Light Mode](docs/assets/studio-ui-light.png)
+
+</details>
 
 ---
 
@@ -18,7 +32,7 @@ Generate scripts, review scenes, synthesize voiceovers, render AI visuals or AI 
 - **Local Scriptwriting & Dual-Pass Safety Review**: CPU-bound **Ollama (`qwen3:4b`)** drafts structured multi-scene narration, English visual prompts, and motion prompts. A second local pass audits safety and audience fit, and media rendering stays locked until explicit human approval.
 - **Offline Reference Video Analysis**: Upload local MP4 files (up to 60 MB) or import reference Reels. Extract keyframes with **Qwen2.5-VL 3B** and transcribe speech offline with **Faster-Whisper Small** to carry character, style, and negative prompts straight into new productions.
 - **Commercial-Ready Local TTS & Subtitles**: Offline **Piper TTS** ships with an MIT-licensed Turkish voice (`ilkiz`) and automatically discovers any additional `.onnx` voice models placed in `models/voices/`. Generates word-timed `.srt` subtitles automatically.
-- **Series & Production Workspace**: Create reusable video series (`outputs/series.json`), edit per-scene narration/visual prompts/motion prompts/seeds, inspect live ComfyUI WebSocket/HTTP progress and downloadable `production.log` streams, retry failed jobs, and toggle dark/light themes.
+- **Series & Production Workspace**: Create reusable video series (`outputs/series.json`), edit per-scene narration/visual prompts/motion prompts/seeds, inspect live ComfyUI WebSocket/HTTP progress and downloadable `production.log` streams, retry failed jobs, and switch between **EN / TR** languages and dark/light themes in a clean zero-build modular frontend (`app/static/`).
 - **Air-Gapped Production Network**: By default, `studio`, `ollama`, and `comfyui` run inside an internal Docker network (`local`) with no outbound internet access, exposed only through a localhost-bound Nginx gateway (`127.0.0.1:7860`). Optional cloud video rendering (`compose.cloud.yaml`) is disabled by default (`ENABLE_CLOUD_ENGINE=0`).
 
 ---
@@ -122,6 +136,8 @@ Open **[http://127.0.0.1:7860](http://127.0.0.1:7860)** in your browser once the
 ## Model Management
 
 `scripts/download_models.py` reads your `.env` file so downloaded weights always match runtime configuration, checks available disk space before starting, supports resumable transfers, and verifies publisher SHA256 hashes.
+
+> **Why are weights mounted via `./models/` volumes instead of baked into Docker images?** Keeping multi-gigabyte open-weights files in bind-mounted volumes keeps Docker images small and fast to rebuild, preserves downloaded models across `docker compose down` and code updates, respects upstream model licenses, and lets production containers stay strictly offline.
 
 | Flag | What It Downloads |
 | :--- | :--- |
@@ -259,6 +275,8 @@ powershell -File scripts/verify.ps1
 python3 scripts/ffmpeg_smoke.py
 ```
 
+> See [VERIFICATION.md](VERIFICATION.md) for the full automated test matrix and reference low-VRAM GPU hardware verification results.
+
 ---
 
 ## Troubleshooting
@@ -276,8 +294,13 @@ python3 scripts/ffmpeg_smoke.py
 
 ```text
 local-ai-video-studio/
-├── app/                     # FastAPI backend, pipeline, creative & assistant modules, Web UI
+├── .github/workflows/       # GitHub Actions CI (unit tests, syntax, FFmpeg & Compose checks)
+├── app/
+│   ├── index.html           # Semantic zero-build Web UI shell
+│   ├── static/              # Modular frontend assets (styles.css, i18n.js, app.js)
+│   └── *.py                 # FastAPI backend, pipeline, creative & assistant modules
 ├── docker/                  # ComfyUI CUDA Dockerfile and Nginx reverse-proxy config
+├── docs/assets/             # Rendered Web UI screenshots (dark & light themes)
 ├── prompts/                 # System prompts, templates, and curated educational facts
 ├── scripts/                 # Cross-platform startup, model downloader, and smoke-test scripts
 ├── tests/                   # Unit & integration tests (unittest)
@@ -285,6 +308,7 @@ local-ai-video-studio/
 ├── compose*.yaml            # Modular Docker Compose base & override profiles
 ├── .env.example             # Environment variable template
 ├── SOURCES_AND_LICENSES.md  # Detailed model checksums & third-party license audit
+├── VERIFICATION.md          # Automated & reference GPU verification report
 └── LICENSE                  # MIT License (application source code)
 ```
 
