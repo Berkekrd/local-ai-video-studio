@@ -1,0 +1,6 @@
+# Cross-platform CPU override for macOS, Linux, or Windows machines without an NVIDIA GPU.
+# Usage: docker compose -f compose.yaml -f compose.cpu.yaml -f compose.offline.yaml up -d
+services:
+  comfyui:
+    gpus: !reset []
+    command: [python, main.py, --listen, 0.0.0.0, --port, "8188", --cpu, --preview-method, none, --disable-auto-launch]

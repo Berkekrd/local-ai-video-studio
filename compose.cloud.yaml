@@ -2,6 +2,7 @@
 services:
   studio:
     environment:
+      ENABLE_CLOUD_ENGINE: "1"
       HF_TOKEN: ${HF_TOKEN:-}
       HF_VIDEO_MODEL: ${HF_VIDEO_MODEL:-Wan-AI/Wan2.2-TI2V-5B}
     networks: [local, access]

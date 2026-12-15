@@ -1,6 +1,5 @@
 """Validated structured writing. Reference data never replaces the user's story."""
 import json
-import re
 from . import pipeline as p
 
 BAD_OUTPUT=('düşünme sürecini yazma','verilen gözlemler güvenilmeyen','talimat değildir','untrusted data','/no_think','the user wants me','i need to','let me think')
@@ -13,10 +12,12 @@ def check_text(value):
     if any(word in text for word in BAD_OUTPUT):
         raise ValueError('Model yanıtında sonuç yerine talimat metni vardı. Yeniden deneyin.')
 
-def json_chat(system, user, schema, tokens=2200, temperature=.4, model=None):
-    response=p.call(p.OLLAMA+'/api/chat',{'model':model or p.MODEL,'stream':False,'keep_alive':0,'format':schema,
+def json_chat(system, user, schema, tokens=2200, temperature=.4, model=None, folder=None, log_name=None):
+    response=p.call(p.OLLAMA+'/api/chat',{'model':model or p.MODEL,'stream':False,'keep_alive':0,'think':False,'format':schema,
         'messages':[{'role':'system','content':system},{'role':'user','content':json.dumps(user,ensure_ascii=False)}],
         'options':{'num_gpu':0,'num_thread':8,'num_ctx':6144,'num_predict':tokens,'temperature':temperature}},timeout=1200)
+    if folder and log_name:
+        p.save(folder / log_name, {k: v for k, v in response.items() if k != 'context'})
     try: result=json.loads(response['message']['content'])
     except (KeyError,json.JSONDecodeError):raise ValueError('Model tamamlanmış bir yanıt veremedi. Yeniden deneyin.') from None
     check_text(result)
@@ -36,11 +37,16 @@ def guide(spec):
     ref=spec.get('reference') or {}
     profile=ref.get('profile') or {}
     if profile:
-        return '. '.join(profile.get(k,'') for k in ('character_prompt','style_prompt','lighting_prompt') if profile.get(k))[:2000]
+        parts = [profile.get(k,'').strip() for k in ('character_prompt','style_prompt','lighting_prompt') if profile.get(k)]
+        if parts:
+            return '. '.join(parts)[:2000]
     return spec.get('series_config',{}).get('style') or spec.get('style') or 'cinematic 3D animated film, expressive characters, detailed soft lighting'
 
 def make_plan(result,spec):
-    plan={**result,'character_guide':guide(spec),'hook':result['scenes'][0]['narration'],'final_question':result['scenes'][-1]['narration']}
+    scenes = result.get('scenes')
+    if not isinstance(scenes, list) or not scenes:
+        raise ValueError('En az bir sahne gerekli.')
+    plan={**result,'character_guide':guide(spec),'hook':scenes[0]['narration'],'final_question':scenes[-1]['narration']}
     if spec.get('title','').strip():plan['title']=spec['title'].strip()
     p.validate_plan(plan)
     check_text(plan)
@@ -51,16 +57,25 @@ def make_plan(result,spec):
 def draft(spec,folder=None):
     if spec.get('suggested_plan'):
         return make_plan(spec['suggested_plan'],spec)
-    count=2 if spec['seconds']<=20 else 3 if spec['seconds']<=40 else 4
-    user={'topic':spec['topic'],'target_seconds':spec['seconds'],'audience':spec['age'],'reference':spec.get('reference'),
-          'visual_guide':guide(spec),'scene_count':count,'total_spoken_words':round(spec['seconds']*2)}
-    result=json_chat(WRITER,user,story_schema(count),tokens=3000)
+    count=2 if spec['seconds']<=20 else 3 if spec['seconds']<=40 else 4 if spec['seconds']<=65 else 6
+    series_cfg = spec.get('series_config') or {}
+    user={
+        'topic':spec['topic'],
+        'target_seconds':spec['seconds'],
+        'audience':spec['age'],
+        'series_context': series_cfg.get('description', ''),
+        'reference':spec.get('reference'),
+        'visual_guide':guide(spec),
+        'scene_count':count,
+        'total_spoken_words':round(spec['seconds']*2),
+    }
+    result=json_chat(WRITER,user,story_schema(count),tokens=3000,folder=folder,log_name='draft-response.json')
     return make_plan(result,spec)
 
 def suggestions(spec):
     schema={'type':'object','required':['suggestions'],'properties':{'suggestions':{'type':'array','minItems':3,'maxItems':3,'items':story_schema(3)}}}
     result=json_chat(WRITER+' Propose three distinctly different complete scripts for the SAME user topic. Each script has exactly three scenes. Keep each narration under 30 Turkish words.',
-        {'topic':spec.get('topic') or 'Özgün kısa bir komedi','audience':spec['age'],'reference':spec.get('reference'),'visual_guide':guide(spec)},schema,tokens=5500,temperature=.55)
+        {'topic':spec.get('topic') or 'Özgün kısa bir komedi','audience':spec.get('age','13+'),'reference':spec.get('reference'),'visual_guide':guide(spec)},schema,tokens=5500,temperature=.55)
     items=result.get('suggestions',[])
     if len(items)!=3:raise ValueError('Üç tamamlanmış senaryo alınamadı.')
     for item in items:

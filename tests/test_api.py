@@ -87,5 +87,42 @@ class ApiTests(unittest.TestCase):
         with patch.object(main.pool, 'submit'):
             self.assertEqual(self.client.post(f'/api/jobs/{id}/approve', json={'plan':{**plan,'character_guide':'watercolor'}, 'reviewed':True}).status_code, 202)
 
+    def test_local_video_engine_and_delete_endpoints(self):
+        s = self.client.post('/api/series', json={'name': 'Açık Kaynak', 'description': 'Test', 'style': '3d'}).json()
+        self.assertEqual(self.client.delete('/api/series/' + s['id']).status_code, 200)
+        self.assertEqual(self.client.get('/api/series').json(), [])
+        with patch.object(main.pool, 'submit'):
+            job = self.client.post('/api/jobs', json={'topic': 'Kedi bahçede oynuyor', 'engine': 'local_video', 'seed': 99}).json()
+        self.assertEqual(job['spec']['engine'], 'local_video')
+        self.assertEqual(job['spec']['seed'], 99)
+        # Running/queued job cannot be deleted
+        self.assertEqual(self.client.delete('/api/jobs/' + job['id']).status_code, 409)
+        # Done/error job can be deleted cleanly
+        main.update(main.folder(job['id']), status='done', message='Bitti')
+        self.assertEqual(self.client.delete('/api/jobs/' + job['id']).status_code, 200)
+        self.assertEqual(self.client.get('/api/jobs/' + job['id']).status_code, 404)
+
+    def test_health_and_voices_report_open_source_readiness(self):
+        def fake_call(url, payload=None, **kwargs):
+            if url.endswith('/api/tags'):
+                return {'models': [{'name': 'qwen3:4b'}, {'name': 'qwen2.5vl:3b'}]}
+            if url.endswith('/system_stats'):
+                return {'devices': []}
+            if url.endswith('/object_info/CheckpointLoaderSimple'):
+                return {'CheckpointLoaderSimple': {'input': {'required': {'ckpt_name': [[main.p.CHECKPOINT, main.p.LTX_CHECKPOINT]]}}}}
+            if url.endswith('/object_info/CLIPLoader'):
+                return {'CLIPLoader': {'input': {'required': {'clip_name': [[main.p.LTX_TEXT_ENCODER]]}}}}
+            raise AssertionError(url)
+        with patch.object(main.p, 'call', side_effect=fake_call), patch.object(main.p, 'MODEL', 'qwen3:4b'):
+            h = self.client.get('/api/health').json()
+        self.assertTrue(h['llm_ready'])
+        self.assertTrue(h['vision_ready'])
+        self.assertTrue(h['checkpoint_ready'])
+        self.assertTrue(h['ltx_ready'])
+        self.assertFalse(h['cloud_enabled'])
+        v = self.client.get('/api/voices')
+        self.assertEqual(v.status_code, 200)
+        self.assertIn('local', v.json())
+
 if __name__ == '__main__':
     unittest.main()
