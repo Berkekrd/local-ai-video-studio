@@ -20,9 +20,9 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Install system FFmpeg and test dependencies
+      - name: Install test dependencies
         run: |
-          sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg fonts-dejavu-core
+          command -v ffmpeg >/dev/null || (sudo DEBIAN_FRONTEND=noninteractive apt-get update && sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ffmpeg fonts-dejavu-core)
           python -m pip install --upgrade pip
           pip install fastapi==0.115.6 httpx requests==2.32.3 websocket-client==1.8.0 imageio-ffmpeg==0.6.0
 
