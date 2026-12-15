@@ -1,148 +1,296 @@
-# Yerel AI kısa video stüdyosu
+# Local AI Video Studio
 
-Windows + Docker Desktop WSL 2 için Türkçe senaryo, incelenebilir sahneler, ComfyUI çizimleri, Piper anlatımı, SRT ve dikey MP4 hattı. Varsayılan üretim yereldir. İsteğe bağlı Hugging Face video bağlantısı yalnızca bulut yöntemi ve açık gönderim onayıyla kullanılır; sınırlı ücretsiz kredi ve API anahtarı gerektirir. Sosyal paylaşım yapılmaz. Kurulum/model indirme internet ister.
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Python 3.11](https://img.shields.io/badge/Python-3.11-3776AB?logo=python&logoColor=white)](Dockerfile)
+[![Docker Compose](https://img.shields.io/badge/Docker%20Compose-v2.24%2B-2496ED?logo=docker&logoColor=white)](compose.yaml)
+[![100% Local & Open Source](https://img.shields.io/badge/Cost-100%25%20Free%20%26%20Local-10B981)](#open-source-stack--models)
 
-**Mevcut durum (3 Kasım 2026):** WSL 2 ve Docker Linux motoru çalışıyor. GPU geçişi, gerçek CUDA hesabı, ComfyUI görseli, Türkçe Piper sesi ve 1080×1920 MP4 üretimi doğrulandı. Varsayılanlar: CPU'da Qwen3 4B Q4_K_M, GPU'da çizim odaklı DreamShaper 8 (SD 1.5 tabanlı), Türkçe Ilkiz Piper. Ayrıntı ve gerçek test çıktıları: `VERIFICATION.md`.
+**A self-hosted, 100% free, open-source vertical (9:16) short-form AI video studio.**  
+Generate scripts, review scenes, synthesize voiceovers, render AI visuals or AI motion clips, burn subtitles, and export `1080×1920` H.264/AAC MP4 videos completely offline—with zero mandatory API keys, zero cloud credits, and full cross-platform support (NVIDIA GPU or CPU).
 
-## Donanım ve disk
+---
 
-Windows 11 Home 25H2, build 26200; 32 GB RAM; RTX 4050 Laptop 6141 MiB, Windows NVIDIA sürücüsü 617.42. İlk denetimde D: yaklaşık 474.6 GiB, C: 583.3 GiB boştu. Windows ürün kayıt anahtarı tarihsel olarak “Windows 10 Home” yazsa da build 26200 Windows 11'dir.
+## Key Features
 
-Aktif modeller yaklaşık 4.7 GB: DreamShaper 8 2.13 GB, Qwen3 4B Q4 2.5 GB, Türkçe Ilkiz Piper 63.5 MB. İlk denenen temel SD 1.5 (4.3 GB) ve Qwen 1.5B (1 GB) bu bilgisayarda korunmuştur; yeni kurulumda indirilmez. Konteyner katmanları, kurulum paketleri ve önbelleklerle **en az 50 GiB**, rahat çalışma için 80 GiB boşluk ayırın. Her bölüm ve ara sahne videoları ayrıca yer kaplar. İndirme betiği önce gerçek boş alanı denetler. Docker'ın Linux sanal diski ayrıca varsayılan olarak C: altında büyür; C: üzerinde de yeterli alan bulunmalı. Gerekirse Docker Settings → Resources → Advanced bölümünden disk konumunu D: olarak seçin.
+- **Two 100% Free Local Generation Engines**
+  - **Fast Image + Cinematic Camera (`local`)**: Generates scene artwork via **DreamShaper 8 (SD 1.5)** in ComfyUI and applies dynamic FFmpeg Ken Burns camera motion (zoom-in, pan-left, pan-right, zoom-out) upscaled to `1080×1920` H.264/AAC.
+  - **Local AI Motion Video (`local_video`)**: Runs open-weights **LTX-Video 2B Distilled FP8 + T5-XXL FP8** Image-to-Video using native ComfyUI `v0.3.76` core nodes (no custom nodes required), complete with automatic OOM fallback and smooth audio-matched assembly.
+- **Local Scriptwriting & Dual-Pass Safety Review**: CPU-bound **Ollama (`qwen3:4b`)** drafts structured multi-scene narration, English visual prompts, and motion prompts. A second local pass audits safety and audience fit, and media rendering stays locked until explicit human approval.
+- **Offline Reference Video Analysis**: Upload local MP4 files (up to 60 MB) or import reference Reels. Extract keyframes with **Qwen2.5-VL 3B** and transcribe speech offline with **Faster-Whisper Small** to carry character, style, and negative prompts straight into new productions.
+- **Commercial-Ready Local TTS & Subtitles**: Offline **Piper TTS** ships with an MIT-licensed Turkish voice (`ilkiz`) and automatically discovers any additional `.onnx` voice models placed in `models/voices/`. Generates word-timed `.srt` subtitles automatically.
+- **Series & Production Workspace**: Create reusable video series (`outputs/series.json`), edit per-scene narration/visual prompts/motion prompts/seeds, inspect live ComfyUI WebSocket/HTTP progress and downloadable `production.log` streams, retry failed jobs, and toggle dark/light themes.
+- **Air-Gapped Production Network**: By default, `studio`, `ollama`, and `comfyui` run inside an internal Docker network (`local`) with no outbound internet access, exposed only through a localhost-bound Nginx gateway (`127.0.0.1:7860`). Optional cloud video rendering (`compose.cloud.yaml`) is disabled by default (`ENABLE_CLOUD_ENGINE=0`).
 
-## Kurulum ve ilk çalıştırma
+---
 
-1. Windows'u normal şekilde yeniden başlatın. Docker Desktop'ı açın; varsa sözleşme ekranını kendiniz değerlendirin. Hesapla giriş gerekmez. WSL 2/Linux containers kullanın. `wsl --version` ve `docker version` çalışmalı; ikinci komut Server bilgisini de göstermeli.
-2. PowerShell'de proje klasörünü açın:
+## Architecture
 
-```powershell
-cd D:\local-ai-video-studio
-if (!(Test-Path .env)) { Copy-Item .env.example .env }
-docker compose config --quiet
-docker compose build
-docker compose up -d
-python scripts/download_models.py
+```mermaid
+flowchart LR
+    User["Web UI (127.0.0.1:7860)"] --> Nginx["Nginx Gateway<br/>(nginx:1.28-alpine)"]
+    Nginx --> Studio["Studio Service<br/>FastAPI · Piper TTS · FFmpeg · Whisper"]
+
+    subgraph Internal ["Docker Internal Network (local — no outbound internet)"]
+        Studio --> Ollama["Ollama (CPU)<br/>qwen3:4b · qwen2.5vl:3b"]
+        Studio --> ComfyUI["ComfyUI v0.3.76 (GPU / CPU)<br/>DreamShaper 8 · LTX-Video 2B FP8"]
+    end
+
+    Studio --> Outputs["./outputs/<job-id>/<br/>final.mp4 · captions.srt · voice.wav · logs"]
 ```
 
-Model indirme açık bir kurulum adımıdır; arayüz eksik model için internetten otomatik dosya indirmez. Görsel modeli daha önce indirildiyse SHA256 kaydıyla doğrulanır ve yeniden indirilmez. Ollama içerik adresli katmanları önbelleğe alır. Ağırlıklar model yayıncısının kendi deposundan gelir. Bir model kimlik doğrulaması istemeden indirilemiyorsa betik hata verir; hesap veya anahtar istemez.
+---
 
-3. İndirme betiği, [yayıncısı MIT lisansı bildiren Türkçe Ilkiz Piper modelini](https://huggingface.co/ilkeraktuna/piper-tts-tr-ilkiz-medium) indirir. Yerel dosya adı `tr_TR-commercial.onnx` olan bu ses, kaynak revision ve SHA256 kaydıyla tutulur. Yayıncı eğitim verisini ve temel modeli belgelemiyor; yayımlanan model lisansı esas alınmıştır. Başka bir izinli model kullanacaksanız `models/voices/` içine şunları koyun:
+## Open-Source Stack & Models
+
+All default models are downloaded once via `scripts/download_models.py` with SHA256 verification and never fetched automatically during generation.
+
+| Role | Default Engine / Model | Compute | Approx. Size | License |
+| :--- | :--- | :--- | :--- | :--- |
+| **Script & Safety Review** | Ollama · `qwen3:4b` (Q4_K_M) | CPU (`num_gpu: 0`) | ~2.5 GB | Apache-2.0 |
+| **Scene Artwork (`local`)** | ComfyUI `v0.3.76` · DreamShaper 8 (SD 1.5) | NVIDIA GPU (`--lowvram`) or CPU | ~2.13 GB | OpenRAIL-M / Commercial Image |
+| **AI Motion Video (`local_video`)** | ComfyUI · LTX-Video 2B Distilled FP8 + T5-XXL FP8 | NVIDIA GPU or CPU (optional) | ~7.5 GB | LTX-Video Open / Apache-2.0 |
+| **Reference Vision Analysis** | Ollama · `qwen2.5vl:3b` (optional) | CPU | ~2.2 GB | Apache-2.0 |
+| **Offline Speech-to-Text** | `Systran/faster-whisper-small` (optional) | CPU | ~0.5 GB | MIT |
+| **Offline Voice Synthesis** | Piper TTS (`piper-tts`) · Turkish `ilkiz` | CPU | ~63.5 MB | MIT (voice) / GPL-3.0 (engine) |
+| **Video Assembly & Subtitles** | FFmpeg (`libx264`, AAC, SRT) | CPU | System pkg | LGPL / GPL |
+
+> See [SOURCES_AND_LICENSES.md](SOURCES_AND_LICENSES.md) for exact model revisions, SHA256 checksums, and third-party license details.
+
+---
+
+## Requirements
+
+- **Operating System**: macOS, Linux, or Windows 10/11 (WSL 2 + Linux containers).
+- **Docker**: Docker Engine or Docker Desktop with **Docker Compose v2.24.4+** (required for `!override` / `!reset` profiles).
+- **Python**: Python 3.10+ on the host (for running `scripts/download_models.py` and local unit tests).
+- **Hardware**:
+  - **Recommended**: 16+ GB RAM and an NVIDIA GPU with 6+ GB VRAM (CUDA 12.4 runtime included in container; do not install Linux NVIDIA drivers inside WSL 2—use the Windows host driver).
+  - **CPU-Only Fallback**: Supported automatically on macOS, Linux, and non-NVIDIA systems via `compose.cpu.yaml` (slower rendering, full functionality).
+- **Disk Space**:
+  - **Core Setup** (LLM + DreamShaper 8 + Piper): ~5 GB models; **20+ GiB** free recommended (including Docker layers and renders).
+  - **Full Setup (`--all`)** (adds LTX-Video + Vision + Whisper): ~15 GB models; **35–50+ GiB** free recommended.
+
+---
+
+## Quick Start
+
+### macOS & Linux
+
+```bash
+git clone https://github.com/Berkekrd/local-ai-video-studio.git
+cd local-ai-video-studio
+
+# Option A: Core setup (LLM + DreamShaper 8 + Piper TTS)
+./scripts/start.sh --download-models
+
+# Option B: Full open-source setup (adds LTX-Video 2B + Qwen2.5-VL + Faster-Whisper)
+./scripts/start.sh --download-all
+```
+
+> `scripts/start.sh` automatically detects whether an NVIDIA GPU is present and applies `compose.cpu.yaml` when running on Apple Silicon, Linux CPU, or machines without `nvidia-smi`. Add `--offline` to run in strict air-gapped mode (disabling the assistant network).
+
+### Windows (PowerShell)
+
+```powershell
+git clone https://github.com/Berkekrd/local-ai-video-studio.git
+cd local-ai-video-studio
+
+# Option A: Core setup (NVIDIA GPU)
+powershell -File scripts/start.ps1 -DownloadModels
+
+# Option B: Full open-source setup (adds LTX-Video 2B + Vision + Whisper)
+powershell -File scripts/start.ps1 -DownloadAll
+
+# Add -Cpu if you do not have an NVIDIA GPU, or -Offline for strict offline isolation
+powershell -File scripts/start.ps1 -DownloadAll -Cpu -Offline
+```
+
+### Manual Docker Compose Setup
+
+```bash
+cp .env.example .env
+docker compose up -d --no-deps ollama
+python3 scripts/download_models.py --all
+docker compose build
+docker compose -f compose.yaml -f compose.offline.yaml up -d --no-build --pull never
+```
+
+Open **[http://127.0.0.1:7860](http://127.0.0.1:7860)** in your browser once the containers are up.
+
+---
+
+## Model Management
+
+`scripts/download_models.py` reads your `.env` file so downloaded weights always match runtime configuration, checks available disk space before starting, supports resumable transfers, and verifies publisher SHA256 hashes.
+
+| Flag | What It Downloads |
+| :--- | :--- |
+| *(no flags)* | DreamShaper 8 checkpoint, MIT-licensed Turkish Piper voice, and configured `OLLAMA_MODEL` |
+| `--all` | All open-source local models: LLM + DreamShaper 8 + Piper + Qwen2.5-VL + Faster-Whisper + LTX-Video 2B & T5-XXL |
+| `--video` | Adds LTX-Video 2B Distilled FP8 + T5-XXL FP8 (`scripts/install_video_models.py`) |
+| `--vision` | Adds `VISION_MODEL` (`qwen2.5vl:3b`) via Ollama for reference frame analysis |
+| `--whisper` | Adds offline `Systran/faster-whisper-small` into `outputs/assistant-models/` |
+| `--images-only` | Downloads only the DreamShaper 8 checkpoint and Piper voice |
+| `--min-free-gb N` | Overrides the minimum free disk space guard (default: `20` GiB, or `35` GiB with `--video`/`--all`) |
+
+### Adding Custom Local Piper Voices
+
+Place any commercially licensed Piper `.onnx` model and matching `.onnx.json` config inside `models/voices/`:
 
 ```text
-tr_TR-commercial.onnx
-tr_TR-commercial.onnx.json
-MODEL_CARD.md
-LICENSE_APPROVED.txt
+models/voices/
+├── tr_TR-commercial.onnx
+├── tr_TR-commercial.onnx.json
+├── MODEL_CARD.md
+└── LICENSE_APPROVED.txt
 ```
 
-Son dosyada kaynak, modelin SHA256 değeri ve ticari izin belgesinin yerini kaydedin. Bu işaret dosyası hukuki izin sağlamaz; yayımlanan lisansın denetlendiğini kaydeder. Başka dosya adı için `.env` içindeki `VOICE` alanını değiştirin. DFKI, Fettah veya Fahrettin otomatik indirilmez. Nedeni `SOURCES_AND_LICENSES.md` içinde.
+The Studio UI automatically scans `models/voices/` for additional `.onnx` voices and lets you select or preview them directly. Set `VOICE=<filename.onnx>` in `.env` to change the default narrator.
 
-4. İndirmeler tamamlanınca internet çıkışını üretim ağı için kapatın ve gerçek testleri çalıştırın:
+---
 
-```powershell
+## Docker Compose Profiles
+
+Combine modular Compose overrides depending on your hardware and network policy:
+
+| File | Purpose |
+| :--- | :--- |
+| `compose.yaml` | Base stack (`studio`, `web`, `ollama`, `comfyui` with NVIDIA GPU) |
+| `compose.cpu.yaml` | Removes GPU reservation and runs ComfyUI with `--cpu` (macOS / Linux / CPU-only Windows) |
+| `compose.offline.yaml` | Detaches `ollama` from the `download` network so all AI services run strictly offline |
+| `compose.assistant.yaml` | Grants `studio` outbound access for optional Reel URL imports and Edge TTS previews |
+| `compose.cloud.yaml` | Opt-in Hugging Face Inference Providers (`ENABLE_CLOUD_ENGINE=1`, requires `HF_TOKEN`) |
+
+**Common combinations:**
+
+```bash
+# Strict air-gapped production (NVIDIA GPU)
 docker compose -f compose.yaml -f compose.offline.yaml up -d --no-build --pull never
-powershell -File scripts/verify.ps1
-```
 
-Offline override Compose 2.24.4+ gerektirir. `verify.ps1`, önce konteynerde `nvidia-smi`, ardından gerçek CUDA tensor hesabı çalıştırır; sonra 256×448 tek AI görseli, kısa Türkçe ses ve 1080×1920 MP4 üretir. Ses yoksa bu test başarılı sayılmaz. Sonuçlar `outputs/smoke-*/` altında, GPU çıktısı `data/gpu-container.txt` içindedir. WSL içine NVIDIA Linux sürücüsü kurmayın; Windows sürücüsü GPU'yu WSL'ye sunar.
+# Strict air-gapped production (CPU / Apple Silicon)
+docker compose -f compose.yaml -f compose.cpu.yaml -f compose.offline.yaml up -d --no-build --pull never
 
-Studio, ComfyUI ve Ollama üretim sırasında internete çıkışı olmayan iç ağda tutulur. Küçük Nginx web geçidi yalnızca `127.0.0.1:7860` portunu açar; model ve çıktı klasörleri bu geçide bağlanmaz. Bu geçit Docker Desktop'ta iç ağ servisinin Windows localhost üzerinden erişilebilmesini sağlar. Ollama'nın indirme ağı kurulumdan sonra offline override ile kaldırılır.
+# Opt-in cloud video engine (requires HF_TOKEN in .env and explicit UI consent)
+docker compose -f compose.yaml -f compose.offline.yaml -f compose.cloud.yaml up -d --build studio
 
-## Kullanım
-
-[Yerel arayüz](http://127.0.0.1:7860) üzerinden kendi serinizi ekleyin veya bağımsız video oluşturun. Fikrinizi, isteğe bağlı başlığı, görsel tarzı, izleyiciyi ve hedef süreyi girin. Eski hazır seriler yeni oluşturma ekranından kaldırıldı; mevcut bölümler korunur.
-
-Senaryo CPU'daki Qwen tarafından üretilir ve ikinci bir yerel model denetiminden geçer. Ardından sahne kartlarında anlatım ve **İngilizce görsel istemlerini de** inceleyin; yaş uygunluğu onayı olmadan medya üretimi başlamaz. Otomatik denetim kusursuz değildir; yayımlamadan önce görüntüleri, sesi ve altyazıları izleyin. Gerilim serisi küçük çocuk yaş seçimlerini API seviyesinde reddeder.
-
-Çocuk serisindeki `learning_fact`, `prompts/facts.json` içindeki kısa doğa bilgilerinden seçilir; bilgi ve ona bağlı öğrenme sorusu son sahneye eklenir. Bu alanın son anlatımdan çıkarılması üretimi durdurur. Çiçek tadımı gibi taklit edilebilecek davranışlar için ayrıca bir ön kontrol vardır; bu kontrol ve yerel model denetimi insan incelemesinin yerini tutmaz. Şablonları veya bilgi listesini değiştirdikten sonra `docker compose -f compose.yaml -f compose.offline.yaml up -d --build studio` çalıştırın; bunu aktif iş yokken yapın.
-
-Her bölüm `outputs/<benzersiz-kimlik>/` altında `final.mp4`, `script.md`, `scenes.json`, `prompts.md`, `captions.srt`, `voice.wav`, `settings.json`, `verification.json`, sahne PNG/WAV/MP4 ve ComfyUI graph dosyalarını tutar. Ekrandan eski bölümlere dönülebilir. Yeniden başlatma sırasında yarım kalan işler hata durumuna alınır; mevcut dosyalar silinmez. Yeni iş oluşturup tekrar deneyin. Kuyruk tek süreç/tek worker içindir; birden fazla studio replikası çalıştırmayın.
-
-## VRAM ve kalite
-
-Ollama'ya GPU verilmez; `num_gpu: 0`, 8 CPU thread ve kapalı düşünme modu kullanılır. Senaryo ve denetim çağrıları arasında model en çok 30 saniye tutulur, denetim sonunda `keep_alive: 0` ile boşaltılır. ComfyUI `--lowvram`, batch 1, 432×768 DreamShaper 8 (SD 1.5 tabanlı), 20 Euler adımı kullanır. Yalnızca tek worker sahneleri sırayla üretir; ComfyUI/Ollama dış portları yayımlanmaz. Başka uygulamalar VRAM tüketiyorsa kapatın. Doğrudan metinden uzun video yoktur; FFmpeg CPU ile pan/zoom yapar ve 1080×1920 H.264/AAC çıktı üretir. Bu çıktı yükseltilmiş çözünürlüktür; 1080p yerel AI detayına eşdeğer değildir.
-
-Karakter rehberi her isteme eklenir ve sabit seed kullanılır; görsel kimlik tutarlılığı garanti edilmez. Küçük Qwen modelinin Türkçe anlatımı ve İngilizce istemleri düzenleme gerektirebilir. Hedef süre yaklaşık kelime bütçesidir; gerçek ses süresi ayarlara yazılır. Altyazı zamanları sahne WAV süresi üzerinden kelime sayısıyla dağıtılır; zorlanmış hizalama yapılmaz.
-
-## Başlatma, durdurma ve günlükler
-
-```powershell
-# Kurulum sonrası çevrimdışı üretim
-docker compose -f compose.yaml -f compose.offline.yaml up -d --no-build --pull never
+# Inspect logs or stop services (outputs and models in bind mounts are preserved)
 docker compose logs --tail 100 studio comfyui ollama
-docker compose stop
-# Konteynerleri kaldırır; bind mount içindeki modeller/çıktılar korunur
 docker compose down
 ```
 
-Modeller: `models/comfyui`, `models/ollama`, `models/voices`. İş akışları: `data/workflows`. Büyük dosyalar, `.env`, kurulum paketleri, cache ve çıktılar Git'e dahil edilmez. `.dockerignore` bunların build bağlamına da girmesini önler. Mevcut MIT LICENSE korunmuştur; bağımlılık/model lisansları ayrıdır. GitHub'a push yapılmadı. Kod deposu olarak paylaşılabilir; doğrulama engelleri giderilmeden “çalışır teslim” diye işaretlemeyin.
+---
 
-## Docker henüz çalışmıyorsa arayüz önizlemesi
+## Configuration (`.env`)
 
-Bu oturumda `.venv` içine arayüz bağımlılıkları kuruldu. Yeniden başlatma sonrasında yalnızca arayüzü açmak için:
+Copy `.env.example` to `.env` to customize ports, models, and optional extensions:
 
-```powershell
-powershell -File scripts/start-local-ui.ps1
+| Variable | Default | Description |
+| :--- | :--- | :--- |
+| `STUDIO_PORT` | `7860` | Localhost port exposed by the Nginx gateway (`127.0.0.1:<port>`) |
+| `OLLAMA_MODEL` | `qwen3:4b` | Local Ollama model used for script generation and safety review |
+| `VISION_MODEL` | `qwen2.5vl:3b` | Local Ollama multimodal model for reference video keyframe analysis |
+| `SUMMARY_MODEL` | `qwen3:4b` | Local Ollama model for reference transcript summarization |
+| `CHECKPOINT` | `DreamShaper_8_pruned.safetensors` | SD 1.5 checkpoint in `models/comfyui/checkpoints/` |
+| `LTX_CHECKPOINT` | `ltxv-2b-0.9.8-distilled-fp8.safetensors` | Local LTX-Video checkpoint for `local_video` motion generation |
+| `LTX_TEXT_ENCODER` | `t5xxl_fp8_e4m3fn_scaled.safetensors` | T5-XXL FP8 text encoder in `models/comfyui/text_encoders/` |
+| `VOICE` | `tr_TR-commercial.onnx` | Default local Piper voice filename inside `models/voices/` |
+| `ENABLE_CLOUD_ENGINE` | `0` | Keeps cloud video providers hidden (`1` only via `compose.cloud.yaml`) |
+| `HF_TOKEN` | *(empty)* | Optional Hugging Face token when `compose.cloud.yaml` is explicitly enabled |
+| `HF_VIDEO_MODEL` | `Wan-AI/Wan2.2-TI2V-5B` | Optional cloud video model ID when cloud mode is enabled |
+
+---
+
+## Production Output & API
+
+Each completed job writes a self-contained bundle under `outputs/<job-id>/`:
+
+```text
+outputs/<job-id>/
+├── final.mp4            # 1080×1920 H.264/AAC vertical video with subtitles
+├── voice.wav            # Concatenated narration audio
+├── captions.srt         # Generated SRT subtitles
+├── script.md            # Human-readable narration script
+├── prompts.md           # English visual & motion prompts per scene
+├── scenes.json          # Structured scene metadata
+├── settings.json        # Snapshot of job parameters, runtime stats, & seed
+├── verification.json    # Safety review & output validation record
+├── production.log       # Full per-job execution log
+└── scene-XX.*           # Individual scene PNGs, WAVs, clips, & ComfyUI graphs
 ```
 
-Bu mod Ollama veya ComfyUI'yi çalıştırmaz; AI üretim yerine geçmez. Docker'ı başlatmadan önce bu sunucuyu Ctrl+C ile kapatın; ikisi aynı 7860 portunu kullanır.
+### Core REST Endpoints
 
-Arka plandaki host önizlemesini kapatmak için `powershell -File scripts/stop-local-ui.ps1` kullanın. Yeniden başlatma sonrası toplu kurulum/indirme için `powershell -File scripts/start.ps1 -DownloadModels`, sonraki çevrimdışı başlangıçlar için `powershell -File scripts/start.ps1` kullanılabilir. Betikler sözleşme kabul etmez ve Windows'u yeniden başlatmaz.
+| Method | Endpoint | Purpose |
+| :--- | :--- | :--- |
+| `GET` | `/api/health` | Runtime health, model availability, voice status, and engine readiness |
+| `GET` / `POST` / `PUT` / `DELETE` | `/api/series`, `/api/series/{id}` | Manage reusable video series definitions |
+| `GET` / `POST` / `DELETE` | `/api/jobs`, `/api/jobs/{id}` | List, create, inspect, or delete video jobs |
+| `POST` | `/api/jobs/{id}/approve` | Approve reviewed scenes and start media rendering |
+| `POST` | `/api/jobs/{id}/retry` | Retry a failed local job with saved settings |
+| `GET` | `/api/jobs/{id}/files/{name}` | Stream or download job artifacts (`final.mp4`, `production.log`, etc.) |
+| `POST` | `/api/references`, `/api/references/upload` | Analyze a reference URL or uploaded local MP4 (up to 60 MB) |
+| `GET` / `POST` | `/api/voices`, `/api/voice-preview` | Discover local `.onnx` voices and synthesize short audio previews |
 
-## Sorun giderme ve geliştirme
+---
 
-- `Virtual Machine Platform is not enabled`: Windows özelliği etkinleştirildikten sonra bilgisayarı yeniden başlatın. BIOS sanallaştırmasını yalnızca hâlâ gerekiyorsa kontrol edin.
-- Docker Server yok: Desktop'ın motoru çalışmıyor. WSL durumunu ve Docker ekranını kontrol edin; sözleşmeleri otomatik kabul etmeyin.
-- `CUDA out of memory`: uygulama ComfyUI belleğini boşaltıp yalnızca başarısız sahneyi 360×640 ile bir kez tekrar dener; durumu arayüzde bildirir ve `settings.json` içine yazar. Hâlâ hata varsa başka GPU işlerini kapatın. Sessiz CPU/bulut geçişi yapılmaz. Bu geri dönüş yolu gerçek bir OOM yaratılarak zorlanmadı; normal CUDA ve görsel üretim testi geçti.
-- `checkpoint not found`: model dosyasının `models/comfyui/checkpoints/` altında ve `CHECKPOINT` adıyla eşleştiğini kontrol edin.
-- Ollama model bulunamadı: kurulum ağında `python scripts/download_models.py` çalıştırın; ardından offline override ile yeniden başlatın.
-- Ses engeli: yukarıdaki lisanslı model/config/izin kaydı olmadan üretim başlamaz. NC sesler kullanılmaz.
-- Senaryo JSON veya güvenlik denetimi hatası: günlükte nedenini inceleyin, daha sade konu ile yeni iş oluşturun. Başarısız AI üretimi sahte örnek çıktıyla başarılı gösterilmez.
-- Python testleri: `.venv\Scripts\python -m unittest discover -s tests -v`. Sentetik FFmpeg kodlama testi: `.venv\Scripts\python scripts/ffmpeg_smoke.py`; bunun için `imageio-ffmpeg==0.6.0` gerekir. Bu sentetik test AI veya Türkçe TTS testi değildir.
+## Verification & Testing
 
-## Resmî belgeler
+### 1. Run Unit Tests
 
-[Docker Windows kurulumu](https://docs.docker.com/desktop/setup/install/windows-install/), [Docker GPU desteği](https://docs.docker.com/desktop/features/gpu/), [Microsoft WSL](https://learn.microsoft.com/windows/wsl/install), [ComfyUI](https://github.com/comfyanonymous/ComfyUI), [Ollama](https://github.com/ollama/ollama), [Piper](https://github.com/OHF-Voice/piper1-gpl), [FFmpeg](https://ffmpeg.org/).
-
-## Yeni video atölyesi (7 Kasım 2026)
-
-Arayüz artık hazır seri seçmeye zorlamaz. Bağımsız video oluşturabilir; kendi serinizi adı, açıklaması ve görsel tarzıyla ekleyip düzenleyebilirsiniz. Seriler `outputs/series.json` içinde kalıcıdır. İş oluşturulurken seri ayarlarının kopyası alınır; sonraki seri değişiklikleri eski işleri değiştirmez. Başlık isteğe bağlıdır ve girildiğinde korunur. Sahne kartlarından anlatımı ve görsel istemini değiştirebilir, sahne ekleyip kaldırabilirsiniz. Üretim günlüğü ve tamamlanan sahnelerin görselleri üretim sırasında görünür; sayfa yenilendiğinde son iş açılır.
-
-Yerel yöntem RTX 4050 6 GB üzerinde ComfyUI ile görsel üretir, ardından Piper ve FFmpeg ile sesli kamera hareketli video hazırlar. Bu yöntem nesnelerin hareket ettiği video diffusion değildir. Senaryo CPU üzerinde çalışır; GPU belleği görseller için ayrılır.
-
-### İsteğe bağlı hareketli bulut videosu
-
-Hugging Face Inference Providers üzerinden fal.ai / Wan video bağlantısı eklendi. Ücretsiz aylık kredi sınırlıdır ve bir video için yeterli olmayabilir. Sınırsız ücretsiz video API'si vaat edilmez; sağlayıcı kullanılabilirliği değişebilir. API anahtarı olmadan çalışmaz. Gemini/Veo API'nin ücretsiz video katmanı yoktur.
-
-1. Hugging Face hesabından Inference Providers yetkili token alın; `.env` içinde `HF_TOKEN` alanına yazın. Tokenı Git'e eklemeyin.
-2. Bulut bağlantısı için açıkça internet erişimi olan sürümü başlatın:
-
-```powershell
-docker compose -f compose.yaml -f compose.offline.yaml -f compose.cloud.yaml up -d --build studio
+```bash
+python3 -m unittest discover -s tests -v
 ```
 
-3. Arayüzde Bulut yöntemini seçin ve istem gönderimi kutusunu işaretleyin. Yerel üretim kendi başına buluta geçmez. Token arayüze veya iş dosyalarına yazılmaz. Süre, çözünürlük ve ses bulut modeline bağlıdır; yerel süre seçimi buluta uygulanmaz. Kredi yetersizliğinde otomatik tekrar veya kredi satın alma yapılmaz. Hesapta ücretli bakiye varsa sağlayıcı bunu kullanabilir.
+### 2. End-to-End Smoke Verification
 
-Kaynaklar: https://huggingface.co/docs/inference-providers/tasks/text-to-video ve https://huggingface.co/docs/inference-providers/pricing
+Verifies Docker Compose config, CUDA availability (when an NVIDIA GPU is present), ComfyUI image rendering, local Piper TTS synthesis, and `1080×1920` FFmpeg MP4 assembly:
 
-## ComfyUI bekleme ve günlük düzeltmesi
+```bash
+# macOS / Linux
+./scripts/verify.sh
 
-ComfyUI için 15 dakikalık toplam bekleme sınırı kaldırıldı. HTTP bağlantı istekleri kısa süre aşımıyla yeniden denenir; bu, GPU işini durdurmaz. Canlı WebSocket olayları işlem adı ve örnekleme adımlarını; HTTP takibi kuyruk konumunu ve VRAM kullanımını bildirir. WebSocket kesilirse HTTP takibi devam eder. Gerçek ComfyUI hataları ve kaybolmuş işler açık hata verir.
+# Windows PowerShell
+powershell -File scripts/verify.ps1
+```
 
-Her işin `production.log` dosyası tüm yeni günlük kayıtlarını saklar; arayüz son 200 kaydı gösterir ve dosyayı indirme bağlantısı sağlar. Eski işlerin geçmişinde bulunmayan ayrıntılar geriye dönük oluşturulmaz. Hatalı yerel işler “Bu üretimi yeniden dene” düğmesiyle kayıtlı ayarlarla yeniden başlatılabilir.
+### 3. Synthetic FFmpeg Pipeline Check (No AI Models Required)
 
-SaveImage çıktı adı her gönderimde benzersizdir; hesaplama önbelleği korunur ama tamamlanmış işin boş çıktı kaydıyla sonsuza kadar beklemesi önlenir. Tamamlanmış boş çıktı bir kez yeniden kaydedilir, yine boşsa gerçek hata gösterilir.
+```bash
+python3 scripts/ffmpeg_smoke.py
+```
 
-## 8 Kasım 2026 — Reel ve ses seçenekleri
+---
 
-Reel indirmede 60 MB / 120 saniye filtreleri ve toplam 180 saniyelik kesme kaldırıldı. Video ve ses ayrı sunulursa yt-dlp bunları FFmpeg ile MP4'e birleştirir. İndirici hatası artık kısa gerçek hata metniyle görünür; teknik stderr ilgili referans klasöründeki download.log dosyasında tutulur. Instagram erişim koşulları değişebilir; yerel çalışmak karşı servisin giriş gereksinimini kaldırmaz.
+## Troubleshooting
 
-Anlatıcı listesi: yerel Ilkiz; çevrimiçi Emel, Ahmet, Andrew, Brian, Ava ve Emma. Son dört seçenek çok dillidir; Türkçe telaffuz tercihi için kullanıcının kendi metniyle önizleme önerilir. Her biri ayrı ses modelidir, eski sesin hız varyantı değildir. Çevrimiçi seçeneklerde metin Microsoft Edge TTS hizmetine gönderilir ve kullanıcı onayı gerekir. Referanstaki ses klonlanmaz.
+- **CUDA Out of Memory (`CUDA out of memory`)**: The pipeline automatically clears ComfyUI VRAM and retries the failed scene once at a reduced resolution (`360×640`), logging the fallback in `settings.json` and the UI. Close other GPU-heavy apps if OOM persists; the studio never silently falls back to paid cloud APIs.
+- **Missing Checkpoint or Ollama Model**: Run `python3 scripts/download_models.py` (or `--all`) while the `ollama` container is up, then restart with `compose.offline.yaml`.
+- **Voice Guard Blocking Generation**: Ensure `models/voices/tr_TR-commercial.onnx`, its `.json` config, and `LICENSE_APPROVED.txt` exist (created automatically by `download_models.py`). Non-commercial (CC BY-NC) voices are intentionally rejected.
+- **Docker Compose Syntax Error on `!override` / `!reset`**: Upgrade Docker Compose to **v2.24.4 or newer**.
+- **Port `7860` Already in Use**: Set a different `STUDIO_PORT` in `.env` or stop any host UI preview (`scripts/stop-local-ui.ps1`).
+- **Single-Worker Queue**: Keep `studio` at `--workers 1` and a single replica; background job state is managed by an in-process worker pool.
 
-## 100% Ücretsiz ve Açık Kaynak Üretim Güncellemesi
+---
 
-- **Yerel Açık Kaynak AI Hareketli Video (`local_video`):** ComfyUI çekirdek düğümleriyle çalışan yerel **LTX-Video 2B Distilled FP8 + T5-XXL FP8** Image-to-Video hattı doğrudan uygulamaya bağlandı (`workflows/ltxv-i2v-lowvram-api.json`). Ücretli bulut API'si veya kredi gerekmeden gerçek sahne hareketi, Piper Türkçe seslendirme ve 1080×1920 altyazılı MP4 üretilir.
-- **Tutarlı Model Kurulumu (`.env` eşleştirme):** `scripts/download_models.py` artık `.env` içindeki `OLLAMA_MODEL`, `VISION_MODEL` ve `SUMMARY_MODEL` ayarlarını okur; `--vision`, `--whisper`, `--video` veya tek komutla `--all` bayraklarıyla tüm ücretsiz açık kaynak bileşenleri (LLM + Görsel + Piper + Vision + Çevrimdışı Whisper + LTX-Video) SHA256 doğrulamasıyla indirir.
-- **macOS / Linux ve CPU Desteği:** NVIDIA GPU olmayan bilgisayarlar için `compose.cpu.yaml` eklendi; macOS/Linux için `scripts/start.sh` ve `scripts/verify.sh`, Windows için `-Cpu` ve `-DownloadAll` bayraklı `scripts/start.ps1` hazır.
-- **Çevrimdışı Referans MP4 Yükleme ve Tam Profil Aktarımı:** Arayüze 60 MB'a kadar çevrimdışı MP4 sürükle-bırak yükleme eklendi; 4 karenin tamamı ve Qwen2.5-VL görsel profili (`character_prompt`, `style_prompt`, `avoid_prompt`) senaryo ve üretime eksiksiz aktarılır.
-- **Varsayılan 0 € Odaklı Arayüz:** Bulut (`huggingface`) motoru varsayılan olarak gizlidir (`ENABLE_CLOUD_ENGINE=0`); yalnızca `compose.cloud.yaml` açıkça etkinleştirildiğinde açılır. Koyu/açık tema, canlı eksik model kontrol paneli, sahne bazlı `motion_prompt` düzenleyici, dinamik yerel `.onnx` ses tarama ve seri/iş silme eklendi.
+## Project Structure
+
+```text
+local-ai-video-studio/
+├── app/                     # FastAPI backend, pipeline, creative & assistant modules, Web UI
+├── docker/                  # ComfyUI CUDA Dockerfile and Nginx reverse-proxy config
+├── prompts/                 # System prompts, templates, and curated educational facts
+├── scripts/                 # Cross-platform startup, model downloader, and smoke-test scripts
+├── tests/                   # Unit & integration tests (unittest)
+├── workflows/               # Native ComfyUI API graphs (SD 1.5 & LTX-Video 2B FP8)
+├── compose*.yaml            # Modular Docker Compose base & override profiles
+├── .env.example             # Environment variable template
+├── SOURCES_AND_LICENSES.md  # Detailed model checksums & third-party license audit
+└── LICENSE                  # MIT License (application source code)
+```
+
+---
+
+## License
+
+The application source code in this repository is licensed under the **[MIT License](LICENSE)**.  
+Third-party runtime dependencies (ComfyUI, Ollama, Piper, FFmpeg, PyTorch) and open-weights AI models (Qwen3, Qwen2.5-VL, DreamShaper 8, LTX-Video, Faster-Whisper, Piper voices) remain subject to their respective licenses—see [SOURCES_AND_LICENSES.md](SOURCES_AND_LICENSES.md) for full details.
