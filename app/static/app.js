@@ -15,6 +15,8 @@
   let editing = null;
   let health = null;
   let busy = false;
+  let eventSource = null;
+  let currentJobSnapshot = null;
   let suggestionStarted = Number(localStorage.getItem('studio.suggestionStarted')) || 0;
 
   function statusLabel(code) {
@@ -68,14 +70,51 @@
     $('error').textContent = e.message || String(e);
   }
 
+  function closeStream() {
+    if (eventSource) {
+      eventSource.close();
+      eventSource = null;
+    }
+    $('streamBadge').hidden = true;
+  }
+
+  function connectStream(id) {
+    closeStream();
+    if (!id || typeof EventSource === 'undefined') return;
+    try {
+      const es = new EventSource('/api/jobs/' + id + '/stream');
+      eventSource = es;
+      es.addEventListener('open', () => {
+        if (eventSource === es) $('streamBadge').hidden = false;
+      });
+      es.addEventListener('job', ev => {
+        if (id !== active) return;
+        try {
+          const job = JSON.parse(ev.data);
+          renderJob(job);
+          if (['done', 'error'].includes(job.status)) {
+            closeStream();
+          }
+        } catch {}
+      });
+      es.onerror = () => {
+        if (eventSource === es) closeStream();
+      };
+    } catch {
+      closeStream();
+    }
+  }
+
   function selectJob(id) {
     active = id;
     localStorage.setItem('studio.active', id);
     shown = null;
     rendered = null;
+    currentJobSnapshot = null;
     $('result').replaceChildren();
     $('previews').replaceChildren();
     $('error').textContent = '';
+    connectStream(id);
     poll();
     $('status').scrollIntoView({ behavior: 'smooth', block: 'center' });
   }
@@ -105,8 +144,9 @@
       const locals = data.local || [];
       if (locals.length) {
         for (const v of locals) {
+          const tag = v.language ? `[${v.language.toUpperCase()}] ` : '';
           const base = v.default ? t('voiceLocalDefault') : v.file.replace(/\.onnx$/, '');
-          const label = base + (v.ready ? t('voiceLocalReady') : t('voiceLocalMissing'));
+          const label = tag + base + (v.ready ? t('voiceLocalReady') : t('voiceLocalMissing'));
           $('voiceId').add(new Option(label, v.id));
         }
       } else {
@@ -129,6 +169,49 @@
       voiceOptions();
     } catch {}
   }
+
+  async function loadMusic(selectName) {
+    try {
+      const data = await api('/api/music');
+      const prev = selectName !== undefined ? selectName : ($('musicTrack').value || '');
+      $('musicTrack').replaceChildren(new Option(t('musicNone'), ''));
+      for (const tr of data.tracks || []) {
+        const kb = Math.max(1, Math.round(tr.bytes / 1024));
+        $('musicTrack').add(new Option(`${tr.name} (${kb} KB)`, tr.name));
+      }
+      if ([...$('musicTrack').options].some(o => o.value === prev)) {
+        $('musicTrack').value = prev;
+      }
+      $('musicVolWrap').hidden = !$('musicTrack').value;
+    } catch {}
+  }
+
+  $('musicTrack').onchange = () => {
+    $('musicVolWrap').hidden = !$('musicTrack').value;
+  };
+  $('musicVolume').oninput = () => {
+    $('musicVolPct').textContent = Math.round(Number($('musicVolume').value) * 100) + '%';
+  };
+  $('uploadMusicBtn').onclick = () => $('musicFile').click();
+  $('musicFile').onchange = async e => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    if (file.size > 25 * 1024 * 1024) {
+      $('musicStatus').textContent = t('musicErrSize');
+      return;
+    }
+    $('musicStatus').textContent = t('musicUploading');
+    try {
+      const r = await fetch('/api/music/upload?name=' + encodeURIComponent(file.name), { method: 'POST', body: file });
+      const data = await r.json();
+      if (!r.ok) throw Error(typeof data.detail === 'string' ? data.detail : t('errUpload'));
+      await loadMusic(data.name);
+      $('musicStatus').textContent = t('musicUploaded');
+    } catch (err) {
+      $('musicStatus').textContent = err.message;
+    }
+  };
 
   async function loadSeries(id) {
     series = await api('/api/series');
@@ -207,11 +290,18 @@
       const j = await api('/api/jobs', {
         series: $('series').value,
         topic: $('topic').value,
+        language: $('scriptLang').value,
         age: $('age').value,
         seconds: Number($('seconds').value),
         title: $('title').value,
         style: $('style').value,
         engine,
+        model_profile: $('modelProfile').value,
+        aspect_ratio: $('aspectRatio').value,
+        subtitle_style: $('subtitleStyle').value,
+        transition: $('transition').value,
+        music_track: $('musicTrack').value,
+        music_volume: Number($('musicVolume').value),
         cloud_consent: $('consent').checked,
         reference_id: selectedReference,
         voice_id: cloud ? 'piper' : $('voiceId').value,
@@ -234,6 +324,14 @@
     if (!plan) return;
     const root = $('scenes');
     root.replaceChildren();
+    const camOptions = [
+      ['auto', t('camAuto')],
+      ['zoom_in', t('camZoomIn')],
+      ['pan_left', t('camPanLeft')],
+      ['pan_right', t('camPanRight')],
+      ['zoom_out', t('camZoomOut')],
+      ['static', t('camStatic')],
+    ];
     plan.scenes.forEach((s, i) => {
       const card = document.createElement('div');
       card.className = 'scene';
@@ -250,6 +348,18 @@
       del.onclick = () => { plan.scenes.splice(i, 1); drawScenes(); };
       head.append(heading, del);
       card.append(head);
+
+      const camLabel = document.createElement('label');
+      const camSelect = document.createElement('select');
+      camSelect.id = 'scene-' + i + '-camera';
+      camLabel.htmlFor = camSelect.id;
+      camLabel.textContent = t('cameraMotionLabel');
+      for (const [val, label] of camOptions) {
+        camSelect.add(new Option(label, val));
+      }
+      camSelect.value = s.camera_motion || 'auto';
+      camSelect.onchange = () => { s.camera_motion = camSelect.value; };
+      card.append(camLabel, camSelect);
 
       for (const [key, label] of [
         ['narration', t('narrationLabel')],
@@ -273,7 +383,12 @@
 
   $('addScene').onclick = () => {
     if (!plan) return;
-    plan.scenes.push({ narration: '', image_prompt: '', motion_prompt: 'Subtle natural movement, steady camera.' });
+    plan.scenes.push({
+      narration: '',
+      image_prompt: '',
+      motion_prompt: 'Subtle natural movement, steady camera.',
+      camera_motion: 'auto',
+    });
     drawScenes();
   };
 
@@ -294,7 +409,14 @@
         voice_rate: Number($('voiceRate').value),
         voice_consent: $('voiceConsent').checked,
         engine: chosenEngine,
+        model_profile: $('modelProfile').value,
+        aspect_ratio: $('aspectRatio').value,
+        subtitle_style: $('subtitleStyle').value,
+        transition: $('transition').value,
+        music_track: $('musicTrack').value,
+        music_volume: Number($('musicVolume').value),
       });
+      connectStream(active);
       await poll();
       await loadHistory();
     } catch (e) {
@@ -304,6 +426,111 @@
     }
   };
 
+  async function triggerReroll(id, sceneIndex) {
+    if (!confirm(t('confirmReroll', { n: sceneIndex + 1 }))) return;
+    $('error').textContent = '';
+    try {
+      await api(`/api/jobs/${id}/scenes/${sceneIndex}/reroll`, {});
+      rendered = null;
+      $('previews').replaceChildren();
+      connectStream(id);
+      await poll();
+      await loadHistory();
+    } catch (e) {
+      fail(e);
+    }
+  }
+
+  async function renderPreviews(id, job) {
+    const pics = await api('/api/jobs/' + id + '/previews');
+    if (id !== active) return;
+    const canReroll = ['done', 'error'].includes(job.status) && job.spec?.engine !== 'huggingface' && !!job.plan?.scenes?.length;
+    for (const name of pics) {
+      const idx = Number(name.slice(6, 8));
+      const existing = [...$('previews').children].find(el => el.dataset.name === name);
+      if (existing) {
+        const btn = existing.querySelector('button');
+        if (btn) btn.hidden = !canReroll;
+        continue;
+      }
+      const card = document.createElement('div');
+      card.className = 'preview-card';
+      card.dataset.name = name;
+      const img = document.createElement('img');
+      img.alt = t('sceneAlt') + (idx + 1);
+      img.src = '/api/jobs/' + id + '/files/' + name + '?v=' + Math.floor(job.updated_at || Date.now());
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'secondary';
+      btn.textContent = t('rerollBtn', { n: idx + 1 });
+      btn.hidden = !canReroll;
+      btn.onclick = () => triggerReroll(id, idx);
+      card.append(img, btn);
+      $('previews').append(card);
+    }
+  }
+
+  function renderJob(j) {
+    const id = j.id;
+    currentJobSnapshot = j;
+    $('empty').hidden = true;
+    $('status').textContent = statusLabel(j.status) + ' · ' + j.message;
+    const running = ['queued', 'drafting', 'rendering'].includes(j.status);
+    $('activity').hidden = !running;
+    if (running && j.created_at) {
+      const secs = Math.max(0, Math.floor(Date.now() / 1000 - j.created_at));
+      $('elapsed').textContent = t('elapsedFmt', { m: Math.floor(secs / 60), s: secs % 60 });
+    } else {
+      $('elapsed').textContent = '';
+    }
+    $('retry').hidden = j.status !== 'error' || j.spec.engine === 'huggingface';
+    $('review').hidden = j.status !== 'review';
+    $('log').hidden = !(j.events?.length);
+    $('downloadLog').href = '/api/jobs/' + id + '/files/production.log';
+    $('events').replaceChildren();
+    const locale = getLang() === 'tr' ? 'tr-TR' : 'en-US';
+    for (const event of j.events || []) {
+      const li = document.createElement('li');
+      li.textContent = new Date(event.time * 1000).toLocaleTimeString(locale) + ' · ' + event.message;
+      $('events').append(li);
+    }
+    if (j.status === 'review' && shown !== id) {
+      plan = structuredClone(j.plan);
+      $('voiceId').value = j.spec.voice_id || 'piper';
+      $('voiceRate').value = String(j.spec.voice_rate || 0);
+      $('voiceConsent').checked = !!j.spec.voice_consent;
+      $('reviewEngine').value = j.spec.engine === 'local_video' ? 'local_video' : 'local';
+      voiceOptions();
+      $('planTitle').value = plan.title;
+      $('guide').value = plan.character_guide;
+      $('checked').checked = false;
+      drawScenes();
+      shown = id;
+    }
+    renderPreviews(id, j).catch(() => {});
+    if (j.status === 'done' && rendered !== `${id}:${j.updated_at}`) {
+      rendered = `${id}:${j.updated_at}`;
+      $('result').replaceChildren();
+      const v = document.createElement('video');
+      v.controls = true;
+      v.src = '/api/jobs/' + id + '/files/final.mp4?v=' + Math.floor(j.updated_at || Date.now());
+      const dl = document.createElement('div');
+      dl.className = 'downloads';
+      const files = j.spec.engine === 'huggingface'
+        ? ['final.mp4', 'settings.json']
+        : ['final.mp4', 'script.md', 'captions.srt', 'captions.ass', 'scenes.json', 'prompts.md', 'voice.wav'];
+      for (const name of files) {
+        const a = document.createElement('a');
+        a.href = '/api/jobs/' + id + '/files/' + name;
+        a.textContent = name + ' ↓';
+        a.download = name;
+        dl.append(a);
+      }
+      $('result').append(v, dl);
+      loadHistory();
+    }
+  }
+
   async function poll() {
     if (!active || busy) return;
     busy = true;
@@ -311,71 +538,7 @@
     try {
       const j = await api('/api/jobs/' + id);
       if (id !== active) return;
-      $('empty').hidden = true;
-      $('status').textContent = statusLabel(j.status) + ' · ' + j.message;
-      const running = ['queued', 'drafting', 'rendering'].includes(j.status);
-      $('activity').hidden = !running;
-      if (running && j.created_at) {
-        const secs = Math.max(0, Math.floor(Date.now() / 1000 - j.created_at));
-        $('elapsed').textContent = t('elapsedFmt', { m: Math.floor(secs / 60), s: secs % 60 });
-      } else {
-        $('elapsed').textContent = '';
-      }
-      $('retry').hidden = j.status !== 'error' || j.spec.engine === 'huggingface';
-      $('review').hidden = j.status !== 'review';
-      $('log').hidden = !(j.events?.length);
-      $('downloadLog').href = '/api/jobs/' + id + '/files/production.log';
-      $('events').replaceChildren();
-      const locale = getLang() === 'tr' ? 'tr-TR' : 'en-US';
-      for (const event of j.events || []) {
-        const li = document.createElement('li');
-        li.textContent = new Date(event.time * 1000).toLocaleTimeString(locale) + ' · ' + event.message;
-        $('events').append(li);
-      }
-      if (j.status === 'review' && shown !== id) {
-        plan = structuredClone(j.plan);
-        $('voiceId').value = j.spec.voice_id || 'piper';
-        $('voiceRate').value = String(j.spec.voice_rate || 0);
-        $('voiceConsent').checked = !!j.spec.voice_consent;
-        $('reviewEngine').value = j.spec.engine === 'local_video' ? 'local_video' : 'local';
-        voiceOptions();
-        $('planTitle').value = plan.title;
-        $('guide').value = plan.character_guide;
-        $('checked').checked = false;
-        drawScenes();
-        shown = id;
-      }
-      const pics = await api('/api/jobs/' + id + '/previews');
-      if (id !== active) return;
-      for (const name of pics) {
-        if ([...$('previews').children].some(el => el.dataset.name === name)) continue;
-        const img = document.createElement('img');
-        img.dataset.name = name;
-        img.alt = t('sceneAlt') + (Number(name.slice(6, 8)) + 1);
-        img.src = '/api/jobs/' + id + '/files/' + name;
-        $('previews').append(img);
-      }
-      if (j.status === 'done' && rendered !== id) {
-        rendered = id;
-        $('result').replaceChildren();
-        const v = document.createElement('video');
-        v.controls = true;
-        v.src = '/api/jobs/' + id + '/files/final.mp4';
-        const dl = document.createElement('div');
-        dl.className = 'downloads';
-        const files = j.spec.engine === 'huggingface'
-          ? ['final.mp4', 'settings.json']
-          : ['final.mp4', 'script.md', 'captions.srt', 'scenes.json', 'prompts.md', 'voice.wav'];
-        for (const name of files) {
-          const a = document.createElement('a');
-          a.href = '/api/jobs/' + id + '/files/' + name;
-          a.textContent = name + ' ↓';
-          a.download = name;
-          dl.append(a);
-        }
-        $('result').append(v, dl);
-        loadHistory();
-      }
+      renderJob(j);
     } catch (e) {
       fail(e);
     } finally {
@@ -400,7 +563,8 @@
         const b = document.createElement('button');
         b.type = 'button';
         b.className = 'open-btn';
-        b.textContent = (j.plan?.title || j.spec.title || j.spec.topic) + ' · ' + statusLabel(j.status);
+        const ratio = j.spec?.aspect_ratio ? ` [${j.spec.aspect_ratio}]` : '';
+        b.textContent = (j.plan?.title || j.spec.title || j.spec.topic) + ratio + ' · ' + statusLabel(j.status);
         b.onclick = () => selectJob(j.id);
         row.append(b);
         if (!['queued', 'drafting', 'rendering'].includes(j.status)) {
@@ -414,6 +578,7 @@
             try {
               await api('/api/jobs/' + j.id, undefined, 'DELETE');
               if (active === j.id) {
+                closeStream();
                 active = null;
                 localStorage.removeItem('studio.active');
                 $('empty').hidden = false;
@@ -455,6 +620,7 @@
     addPill(health.voice_ready ? t('pillVoiceOk') : t('pillVoiceMissing'), health.voice_ready);
     addPill(health.vision_ready ? t('pillVisionOk') : t('pillVisionOpt'), health.vision_ready);
     addPill(health.whisper_ready ? t('pillWhisperOk') : t('pillWhisperOpt'), health.whisper_ready);
+    if (health.sqlite_ready) addPill(t('pillSqliteOk'), true);
 
     const hasCloudOpt = [...$('engine').options].some(o => o.value === 'huggingface');
     if (health.cloud_enabled && !hasCloudOpt) {
@@ -495,6 +661,7 @@
     try {
       await api('/api/jobs/' + active + '/retry', {});
       $('previews').replaceChildren();
+      connectStream(active);
       await poll();
       await loadHistory();
     } catch (e) {
@@ -612,6 +779,7 @@
     try {
       const task = await api('/api/suggestions', {
         topic: $('topic').value,
+        language: $('scriptLang').value,
         age: $('age').value,
         seconds: Number($('seconds').value),
         reference_id: selectedReference,
@@ -719,9 +887,11 @@
     mode();
     renderReadiness();
     loadVoices();
+    loadMusic();
     loadSeries().catch(() => {});
     loadHistory();
     drawScenes();
+    if (currentJobSnapshot) renderJob(currentJobSnapshot);
     $('referenceSelected').textContent = selectedReference ? t('refSelectedNote') : t('noRefSelected');
     if (!active) $('status').textContent = t('initialStatus');
     if (!assistantTasks.suggestions) setThinking(false);
@@ -729,6 +899,7 @@
 
   // Boot
   applyStaticTranslations();
+  $('scriptLang').value = getLang() === 'tr' ? 'tr' : 'en';
   applyTheme(localStorage.getItem('studio.theme') || 'dark');
   mode();
 
@@ -738,11 +909,14 @@
 
   loadSeries().catch(fail);
   loadVoices();
+  loadMusic();
   loadHistory();
   readiness();
+  if (active) connectStream(active);
   poll();
   pollAssist();
-  setInterval(poll, 2500);
+  // Fallback polling only when SSE stream is not active
+  setInterval(() => { if (!eventSource) poll(); }, 4000);
   setInterval(pollAssist, 3000);
   setInterval(readiness, 15000);
 })();

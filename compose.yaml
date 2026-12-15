@@ -8,6 +8,8 @@ services:
       VISION_MODEL: ${VISION_MODEL:-qwen2.5vl:3b}
       SUMMARY_MODEL: ${SUMMARY_MODEL:-qwen3:4b}
       CHECKPOINT: ${CHECKPOINT:-DreamShaper_8_pruned.safetensors}
+      SDXL_CHECKPOINT: ${SDXL_CHECKPOINT:-sd_xl_turbo_1.0_fp16.safetensors}
+      FLUX_CHECKPOINT: ${FLUX_CHECKPOINT:-flux1-schnell-fp8.safetensors}
       LTX_CHECKPOINT: ${LTX_CHECKPOINT:-ltxv-2b-0.9.8-distilled-fp8.safetensors}
       LTX_TEXT_ENCODER: ${LTX_TEXT_ENCODER:-t5xxl_fp8_e4m3fn_scaled.safetensors}
       VOICE: ${VOICE:-tr_TR-commercial.onnx}

@@ -6,9 +6,10 @@ This document distinguishes verified automated and hardware-tested checks from p
 
 | Check | Scope | Result |
 | :--- | :--- | :--- |
-| **Unit & API Test Suite** | `tests/test_api.py`, `tests/test_assistant.py`, `tests/test_core.py`, `tests/test_comfy_tracking.py` | **31+ tests passing** via `python -m unittest discover -s tests -v` |
+| **Unit & API Test Suite** | `tests/test_api.py`, `tests/test_assistant.py`, `tests/test_core.py`, `tests/test_comfy_tracking.py`, `tests/test_v2_features.py` | **39 tests passing** via `python -m unittest discover -s tests -v` |
 | **Docker Compose Validation** | `compose.yaml`, `compose.cpu.yaml`, `compose.offline.yaml`, `compose.assistant.yaml`, `compose.cloud.yaml` | All 5 profile combinations pass `docker compose config --quiet` |
-| **FFmpeg Vertical Pipeline** | `scripts/ffmpeg_smoke.py` + 4 Ken Burns camera motions (`zoom-in`, `pan-left`, `pan-right`, `zoom-out`) + LTX PNG sequence assembly | Verified `1080×1920`, H.264/AAC MP4 output with clean full-stream decode (`exit 0`) |
+| **FFmpeg Multi-Format Pipeline** | `scripts/ffmpeg_smoke.py` + `tests/test_v2_features.py` (`9:16` / `16:9` / `1:1`, `xfade` transitions, ASS karaoke subtitles, `sidechaincompress` audio ducking, 6 camera motions, LTX PNG sequence assembly) | Verified H.264/AAC MP4 output with exact resolution checks and full-stream decode (`exit 0`) |
+| **SQLite WAL & Real-Time SSE** | `app/store.py`, `GET /api/jobs/{id}/stream`, `POST /api/jobs/{id}/scenes/{index}/reroll` | Verified SQLite persistence, SSE `text/event-stream` delivery, and cached single-scene re-roll |
 | **LTX-Video Workflow Integrity** | `workflows/ltxv-i2v-lowvram-api.json` | Verified 32px spatial grid & `8n+1` frame constraints using native ComfyUI `v0.3.76` core nodes |
 | **CI Automation** | `.github/workflows/ci.yml` | Runs unit tests, Python bytecode compilation, Compose validation, and FFmpeg smoke test on every push and PR |
 

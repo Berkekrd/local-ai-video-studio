@@ -6,8 +6,8 @@
 [![Docker Compose](https://img.shields.io/badge/Docker%20Compose-v2.24%2B-2496ED?logo=docker&logoColor=white)](compose.yaml)
 [![100% Local & Open Source](https://img.shields.io/badge/Cost-100%25%20Free%20%26%20Local-10B981)](#open-source-stack--models)
 
-**A self-hosted, 100% free, open-source vertical (9:16) short-form AI video studio.**  
-Generate scripts, review scenes, synthesize voiceovers, render AI visuals or AI motion clips, burn subtitles, and export `1080×1920` H.264/AAC MP4 videos completely offline—with zero mandatory API keys, zero cloud credits, and full cross-platform support (NVIDIA GPU or CPU).
+**A self-hosted, 100% free, open-source multi-format (`9:16`, `16:9`, `1:1`) AI video production studio.**  
+Generate multilingual scripts (**EN / TR / DE**), review scenes, re-roll individual scenes, synthesize offline voiceovers, render AI artwork or AI motion clips, burn karaoke-highlighted ASS subtitles with audio-ducked background music and `xfade` transitions, and stream live progress over SSE backed by SQLite—with zero mandatory API keys and full NVIDIA GPU or CPU support.
 
 ---
 
@@ -26,13 +26,14 @@ Generate scripts, review scenes, synthesize voiceovers, render AI visuals or AI 
 
 ## Key Features
 
-- **Two 100% Free Local Generation Engines**
-  - **Fast Image + Cinematic Camera (`local`)**: Generates scene artwork via **DreamShaper 8 (SD 1.5)** in ComfyUI and applies dynamic FFmpeg Ken Burns camera motion (zoom-in, pan-left, pan-right, zoom-out) upscaled to `1080×1920` H.264/AAC.
-  - **Local AI Motion Video (`local_video`)**: Runs open-weights **LTX-Video 2B Distilled FP8 + T5-XXL FP8** Image-to-Video using native ComfyUI `v0.3.76` core nodes (no custom nodes required), complete with automatic OOM fallback and smooth audio-matched assembly.
-- **Local Scriptwriting & Dual-Pass Safety Review**: CPU-bound **Ollama (`qwen3:4b`)** drafts structured multi-scene narration, English visual prompts, and motion prompts. A second local pass audits safety and audience fit, and media rendering stays locked until explicit human approval.
-- **Offline Reference Video Analysis**: Upload local MP4 files (up to 60 MB) or import reference Reels. Extract keyframes with **Qwen2.5-VL 3B** and transcribe speech offline with **Faster-Whisper Small** to carry character, style, and negative prompts straight into new productions.
-- **Commercial-Ready Local TTS & Subtitles**: Offline **Piper TTS** ships with an MIT-licensed Turkish voice (`ilkiz`) and automatically discovers any additional `.onnx` voice models placed in `models/voices/`. Generates word-timed `.srt` subtitles automatically.
-- **Series & Production Workspace**: Create reusable video series (`outputs/series.json`), edit per-scene narration/visual prompts/motion prompts/seeds, inspect live ComfyUI WebSocket/HTTP progress and downloadable `production.log` streams, retry failed jobs, and switch between **EN / TR** languages and dark/light themes in a clean zero-build modular frontend (`app/static/`).
+- **Two 100% Free Local Generation Engines & Multi-Model Profiles**
+  - **Fast Artwork + Cinematic Camera (`local`)**: Supports **DreamShaper 8 (SD 1.5, 6 GB VRAM / CPU)**, **SDXL Turbo (4-step, 8+ GB VRAM)**, and **Flux.1 Schnell (Apache-2.0, 12+ GB VRAM)** via native ComfyUI `v0.3.76` workflows, paired with per-scene FFmpeg camera motions (`auto`, `zoom_in`, `pan_left`, `pan_right`, `zoom_out`, `static`).
+  - **Local AI Motion Video (`local_video`)**: Runs open-weights **LTX-Video 2B Distilled FP8 + T5-XXL FP8** Image-to-Video using native ComfyUI core nodes (no custom nodes required), complete with automatic OOM fallback and smooth audio-matched assembly.
+- **Multilingual Scriptwriting & Offline Voices (EN / TR / DE)**: CPU-bound **Ollama (`qwen3:4b`)** drafts structured scripts and 3-script suggestions in **English**, **Turkish**, or **German** (always keeping visual/motion prompts in English) with dual-pass safety auditing. Offline **Piper TTS** ships with commercially verified **EN** (LJ Speech, Public Domain), **DE** (Thorsten, CC0), and **TR** (Ilkiz, MIT) voice support plus auto-discovery of any custom `.onnx` voices in `models/voices/`.
+- **Single-Scene Re-roll & Multi-Format Export (`9:16`, `16:9`, `1:1`)**: Export vertical Shorts/Reels (`1080×1920`), widescreen YouTube HD (`1920×1080`), or square (`1080×1080`) H.264/AAC MP4s. Dislike one scene? Re-roll **only that scene** (`POST /api/jobs/{id}/scenes/{index}/reroll`) with a fresh seed, prompt, or camera motion while reusing every other cached scene and audio file.
+- **Karaoke Subtitles, Transitions & Audio-Ducked Background Music**: Burn Reels-style word-highlighted **ASS karaoke subtitles** (`captions.ass`) or classic `.srt` subtitles, stitch scenes with smooth FFmpeg **`xfade` / `acrossfade`** transitions (`fade`, `wipeleft`, `smoothleft`, `cut`), and mix local `.mp3/.wav/.m4a/.ogg` background music with automatic **`sidechaincompress` audio ducking** during speech.
+- **SQLite WAL Persistence & Real-Time SSE Streaming**: Job state and series metadata are persisted in a thread-safe **SQLite (`WAL`)** store (`outputs/studio.db`) alongside self-contained job artifact folders, streaming live production events to the browser over **Server-Sent Events (`GET /api/jobs/{id}/stream`)** instead of constant polling.
+- **Offline Reference Analysis & Modular Bilingual UI**: Upload local MP4s (up to 60 MB) or reference Reels for **Qwen2.5-VL 3B** keyframe analysis and **Faster-Whisper Small** offline transcription. Switch between **EN / TR** UI languages and dark/light themes in a zero-build modular frontend (`app/static/`).
 - **Air-Gapped Production Network**: By default, `studio`, `ollama`, and `comfyui` run inside an internal Docker network (`local`) with no outbound internet access, exposed only through a localhost-bound Nginx gateway (`127.0.0.1:7860`). Optional cloud video rendering (`compose.cloud.yaml`) is disabled by default (`ENABLE_CLOUD_ENGINE=0`).
 
 ---
@@ -142,7 +143,8 @@ Open **[http://127.0.0.1:7860](http://127.0.0.1:7860)** in your browser once the
 | Flag | What It Downloads |
 | :--- | :--- |
 | *(no flags)* | DreamShaper 8 checkpoint, MIT-licensed Turkish Piper voice, and configured `OLLAMA_MODEL` |
-| `--all` | All open-source local models: LLM + DreamShaper 8 + Piper + Qwen2.5-VL + Faster-Whisper + LTX-Video 2B & T5-XXL |
+| `--all` | All open-source local models: LLM + DreamShaper 8 + EN/DE/TR Piper + Qwen2.5-VL + Faster-Whisper + LTX-Video 2B & T5-XXL |
+| `--voices-all` | Adds commercially safe **English** (`en_US-ljspeech-medium`, Public Domain) and **German** (`de_DE-thorsten-medium`, CC0) Piper voices alongside Turkish |
 | `--video` | Adds LTX-Video 2B Distilled FP8 + T5-XXL FP8 (`scripts/install_video_models.py`) |
 | `--vision` | Adds `VISION_MODEL` (`qwen2.5vl:3b`) via Ollama for reference frame analysis |
 | `--whisper` | Adds offline `Systran/faster-whisper-small` into `outputs/assistant-models/` |
@@ -206,7 +208,9 @@ Copy `.env.example` to `.env` to customize ports, models, and optional extension
 | `OLLAMA_MODEL` | `qwen3:4b` | Local Ollama model used for script generation and safety review |
 | `VISION_MODEL` | `qwen2.5vl:3b` | Local Ollama multimodal model for reference video keyframe analysis |
 | `SUMMARY_MODEL` | `qwen3:4b` | Local Ollama model for reference transcript summarization |
-| `CHECKPOINT` | `DreamShaper_8_pruned.safetensors` | SD 1.5 checkpoint in `models/comfyui/checkpoints/` |
+| `CHECKPOINT` | `DreamShaper_8_pruned.safetensors` | Default SD 1.5 checkpoint in `models/comfyui/checkpoints/` |
+| `SDXL_CHECKPOINT` | `sd_xl_turbo_1.0_fp16.safetensors` | Optional 4-step SDXL Turbo checkpoint for `sdxl_turbo` profile |
+| `FLUX_CHECKPOINT` | `flux1-schnell-fp8.safetensors` | Optional Apache-2.0 Flux.1 Schnell FP8 checkpoint for `flux_schnell` profile |
 | `LTX_CHECKPOINT` | `ltxv-2b-0.9.8-distilled-fp8.safetensors` | Local LTX-Video checkpoint for `local_video` motion generation |
 | `LTX_TEXT_ENCODER` | `t5xxl_fp8_e4m3fn_scaled.safetensors` | T5-XXL FP8 text encoder in `models/comfyui/text_encoders/` |
 | `VOICE` | `tr_TR-commercial.onnx` | Default local Piper voice filename inside `models/voices/` |
@@ -242,8 +246,11 @@ outputs/<job-id>/
 | `GET` / `POST` / `PUT` / `DELETE` | `/api/series`, `/api/series/{id}` | Manage reusable video series definitions |
 | `GET` / `POST` / `DELETE` | `/api/jobs`, `/api/jobs/{id}` | List, create, inspect, or delete video jobs |
 | `POST` | `/api/jobs/{id}/approve` | Approve reviewed scenes and start media rendering |
+| `POST` | `/api/jobs/{id}/scenes/{index}/reroll` | Re-generate a single scene with a new seed/prompt/camera while reusing cached scenes |
+| `GET` | `/api/jobs/{id}/stream` | Real-time Server-Sent Events (SSE) job progress stream |
 | `POST` | `/api/jobs/{id}/retry` | Retry a failed local job with saved settings |
-| `GET` | `/api/jobs/{id}/files/{name}` | Stream or download job artifacts (`final.mp4`, `production.log`, etc.) |
+| `GET` | `/api/jobs/{id}/files/{name}` | Stream or download job artifacts (`final.mp4`, `captions.ass`, `production.log`, etc.) |
+| `GET` / `POST` / `DELETE` | `/api/music`, `/api/music/upload`, `/api/music/{name}` | Manage local background music tracks mixed with FFmpeg audio ducking |
 | `POST` | `/api/references`, `/api/references/upload` | Analyze a reference URL or uploaded local MP4 (up to 60 MB) |
 | `GET` / `POST` | `/api/voices`, `/api/voice-preview` | Discover local `.onnx` voices and synthesize short audio previews |
 

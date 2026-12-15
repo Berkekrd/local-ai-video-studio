@@ -91,10 +91,62 @@
           </div>
 
           <div id="localFields">
-            <label for="series" data-i18n="seriesLabel">Series</label>
-            <select id="series">
-              <option value="custom" data-i18n="seriesCustom">Standalone video · No series</option>
-            </select>
+            <div class="compact-grid">
+              <div>
+                <label for="scriptLang" data-i18n="scriptLangLabel">Script language</label>
+                <select id="scriptLang">
+                  <option value="en" data-i18n="langEn">English</option>
+                  <option value="tr" data-i18n="langTr">Turkish (Türkçe)</option>
+                  <option value="de" data-i18n="langDe">German (Deutsch)</option>
+                </select>
+              </div>
+              <div>
+                <label for="aspectRatio" data-i18n="aspectRatioLabel">Aspect ratio</label>
+                <select id="aspectRatio">
+                  <option value="9:16" selected data-i18n="ratio916">9:16 · Shorts / Reels</option>
+                  <option value="16:9" data-i18n="ratio169">16:9 · YouTube HD</option>
+                  <option value="1:1" data-i18n="ratio11">1:1 · Square Feed</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="compact-grid">
+              <div>
+                <label for="modelProfile" data-i18n="modelProfileLabel">Image model profile</label>
+                <select id="modelProfile">
+                  <option value="sd15_lowvram" selected data-i18n="profileSd15">SD 1.5 · DreamShaper 8 (6 GB / CPU)</option>
+                  <option value="sdxl_turbo" data-i18n="profileSdxl">SDXL Turbo · 4-step (8+ GB VRAM)</option>
+                  <option value="flux_schnell" data-i18n="profileFlux">Flux.1 Schnell · Apache-2.0 (12+ GB)</option>
+                </select>
+              </div>
+              <div>
+                <label for="transition" data-i18n="transitionLabel">Scene transition</label>
+                <select id="transition">
+                  <option value="fade" selected data-i18n="transFade">Smooth Fade</option>
+                  <option value="wipeleft" data-i18n="transWipe">Wipe Left</option>
+                  <option value="smoothleft" data-i18n="transSlide">Smooth Slide</option>
+                  <option value="cut" data-i18n="transCut">Hard Cut</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="compact-grid">
+              <div>
+                <label for="subtitleStyle" data-i18n="subtitleStyleLabel">Subtitles</label>
+                <select id="subtitleStyle">
+                  <option value="karaoke" selected data-i18n="subKaraoke">Karaoke Highlight (ASS)</option>
+                  <option value="classic" data-i18n="subClassic">Classic Subtitles (SRT)</option>
+                  <option value="none" data-i18n="subNone">No Burned Subtitles</option>
+                </select>
+              </div>
+              <div>
+                <label for="series" data-i18n="seriesLabel">Series</label>
+                <select id="series">
+                  <option value="custom" data-i18n="seriesCustom">Standalone video · No series</option>
+                </select>
+              </div>
+            </div>
+
             <div class="btn-row">
               <button type="button" id="newSeries" class="secondary" data-i18n="newSeriesBtn">+ New series</button>
               <button type="button" id="editSeries" class="secondary" hidden data-i18n="editSeriesBtn">Edit</button>
@@ -166,6 +218,21 @@
             <button type="button" id="previewVoice" class="secondary" style="width:100%;margin-top:8px" data-i18n="previewVoiceBtn">Preview selected voice</button>
             <p id="voiceStatus" role="status" class="muted"></p>
             <audio id="voiceAudio" controls hidden style="width:100%"></audio>
+
+            <label for="musicTrack" data-i18n="musicLabel">Background music (auto-ducked during speech)</label>
+            <div class="music-row">
+              <select id="musicTrack">
+                <option value="" data-i18n="musicNone">No background music</option>
+              </select>
+              <button type="button" id="uploadMusicBtn" class="secondary" data-i18n="uploadMusicBtn">+ Upload</button>
+              <input id="musicFile" type="file" accept=".mp3,.wav,.m4a,.ogg,audio/*" hidden>
+            </div>
+            <div id="musicVolWrap" class="range-row" hidden>
+              <small data-i18n="musicVolLabel">Music level</small>
+              <input id="musicVolume" type="range" min="0.05" max="0.50" step="0.01" value="0.22">
+              <small id="musicVolPct">22%</small>
+            </div>
+            <p id="musicStatus" class="muted"></p>
           </div>
 
           <button id="start" class="primary" data-i18n="startLocalBtn">Prepare scenes →</button>
@@ -198,7 +265,8 @@
     <div class="workspace-col">
       <section>
         <span class="eyebrow" data-i18n="workspaceEyebrow">PRODUCTION WORKSPACE</span>
-        <h2 style="margin-top:6px" data-i18n="workspaceHeading">From idea to vertical MP4</h2>
+        <span id="streamBadge" class="stream-badge" hidden>● SSE Live</span>
+        <h2 style="margin-top:6px" data-i18n="workspaceHeading">From idea to multi-format MP4</h2>
         <div id="activity" hidden></div>
         <p id="status" role="status" data-i18n="initialStatus">Start your first video from the panel on the left.</p>
         <p id="elapsed" class="muted"></p>
@@ -208,7 +276,7 @@
         <div id="result"></div>
         <details id="log" open hidden>
           <summary data-i18n="logSummary">Live production log · ComfyUI / FFmpeg</summary>
-          <p class="muted" data-i18n="logNote">No hard render timeout. Showing the latest 200 events.</p>
+          <p class="muted" data-i18n="logNote">No hard render timeout. Streamed live over SSE (latest 200 events).</p>
           <a id="downloadLog" download data-i18n="downloadLog">Download full log (production.log)</a>
           <ol id="events"></ol>
         </details>
@@ -216,7 +284,7 @@
 
       <section id="review" hidden>
         <span class="eyebrow" data-i18n="reviewEyebrow">SCENE APPROVAL</span>
-        <h2 style="margin-top:6px" data-i18n="reviewHeading">Edit scenes and motion prompts</h2>
+        <h2 style="margin-top:6px" data-i18n="reviewHeading">Edit scenes, camera &amp; motion prompts</h2>
         <p class="muted" data-i18n="reviewDesc">Keep English visual and LTX-Video motion prompts for best accuracy with open-source diffusion models.</p>
         <label for="planTitle" data-i18n="planTitleLabel">Video title</label>
         <input id="planTitle" maxlength="160">
@@ -237,19 +305,19 @@
 
       <section id="empty">
         <h2 data-i18n="emptyHeading">100% free, open source, and fully under your control.</h2>
-        <p class="muted" data-i18n="emptyDesc">No API keys, paid credits, or subscriptions. Scriptwriting (Ollama), visuals &amp; AI motion (ComfyUI + DreamShaper / LTX-Video), voice synthesis (Piper), and editing (FFmpeg) run directly on your machine.</p>
+        <p class="muted" data-i18n="emptyDesc">No API keys, paid credits, or subscriptions. Multilingual scripts (Ollama), artwork &amp; AI motion (ComfyUI · SD 1.5 / SDXL Turbo / Flux Schnell / LTX-Video), offline voices (EN/DE/TR Piper), karaoke captions, and audio-ducked music run directly on your machine.</p>
         <div class="workflow-grid">
           <div class="notice">
-            <strong data-i18n="step1Title">01 · Idea &amp; Reference</strong>
-            <small data-i18n="step1Desc">Write your own idea or upload an offline MP4 to extract a visual profile.</small>
+            <strong data-i18n="step1Title">01 · Multilingual Idea</strong>
+            <small data-i18n="step1Desc">Write in EN, TR, or DE or upload an offline MP4 reference to extract a visual profile.</small>
           </div>
           <div class="notice">
-            <strong data-i18n="step2Title">02 · Scenes &amp; Motion</strong>
-            <small data-i18n="step2Desc">Review and edit each scene narration, visual prompt, and LTX motion prompt.</small>
+            <strong data-i18n="step2Title">02 · Scenes &amp; Re-roll</strong>
+            <small data-i18n="step2Desc">Customize narration, prompts, and per-scene camera motion; re-roll any single scene anytime.</small>
           </div>
           <div class="notice">
-            <strong data-i18n="step3Title">03 · Vertical MP4</strong>
-            <small data-i18n="step3Desc">Export a 1080×1920 H.264/AAC MP4 with burned subtitles and audio.</small>
+            <strong data-i18n="step3Title">03 · Multi-Format MP4</strong>
+            <small data-i18n="step3Desc">Export 9:16, 16:9, or 1:1 H.264/AAC MP4 with ASS karaoke captions, transitions, and ducked music.</small>
           </div>
         </div>
       </section>
